@@ -34,4 +34,4 @@ services:
 networks:
   default:
     external: true
-    name: ci_default
+    name: shared-web
