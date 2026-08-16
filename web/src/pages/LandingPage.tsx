@@ -1,14 +1,9 @@
 import { CTA, Features, Footer, Header, Hero, HowItWorks, Trust } from "../components/LandingBlocks";
 
-type LandingPageProps = {
-  theme: "light" | "dark";
-  onToggleTheme: () => void;
-};
-
-export function LandingPage({ theme, onToggleTheme }: LandingPageProps) {
+export function LandingPage() {
   return (
     <>
-      <Header theme={theme} onToggleTheme={onToggleTheme} />
+      <Header />
       <main>
         <Hero />
         <Features />

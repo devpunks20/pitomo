@@ -6,6 +6,7 @@ import { PetDetailPage } from "./dashboard/PetDetailPage";
 import { PetNewPage } from "./dashboard/PetNewPage";
 import { PetsPage } from "./dashboard/PetsPage";
 import { ProfilePage } from "./dashboard/ProfilePage";
+import { RemindersPage } from "./dashboard/RemindersPage";
 import { SettingsPage } from "./dashboard/SettingsPage";
 
 export function DashboardPage() {
@@ -17,6 +18,7 @@ export function DashboardPage() {
           <Route path="pets" element={<PetsPage />} />
           <Route path="pets/new" element={<PetNewPage />} />
           <Route path="pets/:id" element={<PetDetailPage />} />
+          <Route path="reminders" element={<RemindersPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="profile" element={<ProfilePage />} />
           <Route path="*" element={<Navigate to="/app" replace />} />

@@ -6,17 +6,12 @@ import { DashboardPage } from "./pages/DashboardPage";
 import { LandingPage } from "./pages/LandingPage";
 import "./styles/dashboard.css";
 
-type AppProps = {
-  theme: "light" | "dark";
-  onToggleTheme: () => void;
-};
-
-export function App({ theme, onToggleTheme }: AppProps) {
+export function App() {
   return (
     <ToastProvider>
       <BrowserRouter>
         <Routes>
-          <Route path="/" element={<LandingPage theme={theme} onToggleTheme={onToggleTheme} />} />
+          <Route path="/" element={<LandingPage />} />
           <Route path="/auth" element={<AuthPage />} />
           <Route
             path="/app/*"

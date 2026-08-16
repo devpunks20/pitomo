@@ -117,10 +117,16 @@ func (h *InternalHandler) CompleteScan(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid body")
 		return
 	}
+	ocrResult, _ := json.Marshal(map[string]any{
+		"pet_hints":    body.PetHints,
+		"vaccinations": body.Vaccinations,
+		"treatments":   body.Treatments,
+	})
 	_, err := h.pool.Exec(r.Context(), `
-		UPDATE passport_scans SET status = 'completed', completed_at = NOW(), updated_at = NOW(), error_message = ''
+		UPDATE passport_scans
+		SET status = 'completed', completed_at = NOW(), updated_at = NOW(), error_message = '', ocr_result = $2
 		WHERE id = $1
-	`, id)
+	`, id, ocrResult)
 	if err != nil {
 		writeError(w, http.StatusNotFound, "scan not found")
 		return

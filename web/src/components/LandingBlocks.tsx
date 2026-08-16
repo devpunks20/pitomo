@@ -1,12 +1,8 @@
 import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import { isAuthenticated } from "../auth";
+import { useTheme } from "../context/ThemeContext";
 import { PitomoLogo } from "./Logo";
-
-type HeaderProps = {
-  theme: "light" | "dark";
-  onToggleTheme: () => void;
-};
 
 const fadeUp = {
   hidden: { opacity: 0, y: 24 },
@@ -17,7 +13,8 @@ const stagger = {
   visible: { transition: { staggerChildren: 0.08 } },
 };
 
-export function Header({ theme, onToggleTheme }: HeaderProps) {
+export function Header() {
+  const { theme, toggleTheme } = useTheme();
   const authed = isAuthenticated();
 
   return (
@@ -32,7 +29,7 @@ export function Header({ theme, onToggleTheme }: HeaderProps) {
           <a href="#trust">Надёжность</a>
         </nav>
         <div className="site-header__actions">
-          <button className="btn btn-icon" onClick={onToggleTheme} aria-label="Переключить тему">
+          <button className="btn btn-icon" onClick={toggleTheme} aria-label="Переключить тему">
             {theme === "light" ? "🌙" : "☀️"}
           </button>
           <Link to={authed ? "/app" : "/auth"} className="btn btn-primary">

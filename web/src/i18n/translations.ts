@@ -30,6 +30,9 @@ const ru = {
   pet_detail: "Питомец",
   settings_title: "Настройки",
   settings_locale: "Язык интерфейса",
+  settings_theme: "Тема оформления",
+  theme_light: "Светлая",
+  theme_dark: "Тёмная",
   profile_title: "Профиль",
   profile_first_name: "Имя",
   profile_last_name: "Фамилия",
@@ -91,6 +94,13 @@ const ru = {
   treatment_other: "Другое",
   datepicker_clear: "Очистить",
   datepicker_today: "Сегодня",
+  scan_passport_title: "Заполнить из паспорта",
+  scan_passport_lead: "Загрузите фото страницы ветпаспорта — данные подставятся в форму автоматически.",
+  scan_passport_btn: "Сканировать паспорт",
+  scan_passport_processing: "Распознаём…",
+  scan_passport_hint: "Проверьте поля ниже и при необходимости исправьте данные.",
+  scan_success: "Данные из паспорта загружены",
+  scan_error: "Не удалось распознать паспорт",
 } as const;
 
 const en: Record<TranslationKey, string> = {
@@ -121,6 +131,9 @@ const en: Record<TranslationKey, string> = {
   pet_detail: "Pet",
   settings_title: "Settings",
   settings_locale: "Interface language",
+  settings_theme: "Theme",
+  theme_light: "Light",
+  theme_dark: "Dark",
   profile_title: "Profile",
   profile_first_name: "First name",
   profile_last_name: "Last name",
@@ -182,6 +195,13 @@ const en: Record<TranslationKey, string> = {
   treatment_other: "Other",
   datepicker_clear: "Clear",
   datepicker_today: "Today",
+  scan_passport_title: "Fill from passport",
+  scan_passport_lead: "Upload a photo of a vet passport page — we'll fill the form automatically.",
+  scan_passport_btn: "Scan passport",
+  scan_passport_processing: "Scanning…",
+  scan_passport_hint: "Review the fields below and edit anything that looks wrong.",
+  scan_success: "Passport data loaded",
+  scan_error: "Could not scan passport",
 };
 
 const kk: Record<TranslationKey, string> = {
@@ -212,6 +232,9 @@ const kk: Record<TranslationKey, string> = {
   pet_detail: "Жануар",
   settings_title: "Баптаулар",
   settings_locale: "Интерфейс тілі",
+  settings_theme: "Тема",
+  theme_light: "Жарық",
+  theme_dark: "Қараңғы",
   profile_title: "Профиль",
   profile_first_name: "Аты",
   profile_last_name: "Тегі",
@@ -273,6 +296,13 @@ const kk: Record<TranslationKey, string> = {
   treatment_other: "Басқа",
   datepicker_clear: "Тазалау",
   datepicker_today: "Бүгін",
+  scan_passport_title: "Паспорттан толтыру",
+  scan_passport_lead: "Вeterinar паспорт бетінің фотосын жүктеңіз — деректер автоматты түрде толтырылады.",
+  scan_passport_btn: "Паспортты сканерлеу",
+  scan_passport_processing: "Тану…",
+  scan_passport_hint: "Төмендегі өрістерді тексеріп, қажет болса түзетіңіз.",
+  scan_success: "Паспорт деректері жүктелді",
+  scan_error: "Паспортты тану сәтсіз",
 };
 
 const zh: Record<TranslationKey, string> = {
@@ -303,6 +333,9 @@ const zh: Record<TranslationKey, string> = {
   pet_detail: "宠物",
   settings_title: "设置",
   settings_locale: "界面语言",
+  settings_theme: "主题",
+  theme_light: "浅色",
+  theme_dark: "深色",
   profile_title: "个人资料",
   profile_first_name: "名",
   profile_last_name: "姓",
@@ -364,6 +397,13 @@ const zh: Record<TranslationKey, string> = {
   treatment_other: "其他",
   datepicker_clear: "清除",
   datepicker_today: "今天",
+  scan_passport_title: "从护照填写",
+  scan_passport_lead: "上传兽医护照页面照片，我们将自动填写表单。",
+  scan_passport_btn: "扫描护照",
+  scan_passport_processing: "识别中…",
+  scan_passport_hint: "请检查下方字段并按需修改。",
+  scan_success: "护照数据已加载",
+  scan_error: "无法识别护照",
 };
 
 export const translations: Record<Locale, Record<TranslationKey, string>> = { ru, en, kk, zh };

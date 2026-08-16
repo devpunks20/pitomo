@@ -13,17 +13,20 @@ import { useLocale } from "../../context/LocaleContext";
 
 type PetFormProps = {
   initial?: PetPayload;
+  initialPhotoFile?: File | null;
   onSubmit: (payload: PetPayload, photoFile?: File | null) => Promise<void>;
   onCancel?: () => void;
   submitLabel?: string;
   loading?: boolean;
 };
 
-export function PetForm({ initial, onSubmit, onCancel, submitLabel, loading }: PetFormProps) {
+export function PetForm({ initial, initialPhotoFile, onSubmit, onCancel, submitLabel, loading }: PetFormProps) {
   const { tr } = useLocale();
   const [form, setForm] = useState<PetPayload>(initial ?? emptyPetPayload());
-  const [photoFile, setPhotoFile] = useState<File | null>(null);
-  const [photoPreview, setPhotoPreview] = useState(initial?.photo_url ?? "");
+  const [photoFile, setPhotoFile] = useState<File | null>(initialPhotoFile ?? null);
+  const [photoPreview, setPhotoPreview] = useState(
+    initial?.photo_url ?? (initialPhotoFile ? URL.createObjectURL(initialPhotoFile) : ""),
+  );
   const [error, setError] = useState("");
 
   const update = <K extends keyof PetPayload>(key: K, value: PetPayload[K]) => {

@@ -14,10 +14,10 @@ export function AppShell({ children }: AppShellProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const navItems = [
-    { id: "home", label: tr("nav_home"), icon: "🏠", to: "/app" },
+    { id: "home", label: tr("nav_home"), icon: "🏠", to: "/app", end: true },
     { id: "pets", label: tr("nav_pets"), icon: "🐾", to: "/app/pets" },
-    { id: "reminders", label: tr("nav_reminders"), icon: "🔔", to: "/app" },
-    { id: "settings", label: tr("nav_settings"), icon: "⚙️", to: "/app/settings" },
+    { id: "reminders", label: tr("nav_reminders"), icon: "🔔", to: "/app/reminders", end: true },
+    { id: "settings", label: tr("nav_settings"), icon: "⚙️", to: "/app/settings", end: true },
   ];
 
   return (
@@ -50,7 +50,7 @@ export function AppShell({ children }: AppShellProps) {
             <NavLink
               key={item.id}
               to={item.to}
-              end={item.id === "home"}
+              end={item.end}
               className={({ isActive }) =>
                 `app-sidebar__link ${isActive ? "app-sidebar__link--active" : ""}`
               }

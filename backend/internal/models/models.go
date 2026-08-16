@@ -1,6 +1,9 @@
 package models
 
-import "time"
+import (
+	"encoding/json"
+	"time"
+)
 
 type User struct {
 	ID        int64      `json:"id"`
@@ -91,17 +94,18 @@ type Operation struct {
 }
 
 type PassportScan struct {
-	ID           string     `json:"id"`
-	UserID       int64      `json:"user_id"`
-	PetID        *int64     `json:"pet_id,omitempty"`
-	Status       string     `json:"status"`
-	FilePath     string     `json:"file_path"`
-	WorkerID     string     `json:"worker_id,omitempty"`
-	ErrorMessage string     `json:"error_message,omitempty"`
-	CreatedAt    time.Time  `json:"created_at"`
-	UpdatedAt    time.Time  `json:"updated_at"`
-	StartedAt    *time.Time `json:"started_at,omitempty"`
-	CompletedAt  *time.Time `json:"completed_at,omitempty"`
+	ID           string          `json:"id"`
+	UserID       int64           `json:"user_id"`
+	PetID        *int64          `json:"pet_id,omitempty"`
+	Status       string          `json:"status"`
+	FilePath     string          `json:"file_path,omitempty"`
+	WorkerID     string          `json:"worker_id,omitempty"`
+	ErrorMessage string          `json:"error_message,omitempty"`
+	OCRResult    json.RawMessage `json:"ocr_result,omitempty"`
+	CreatedAt    time.Time       `json:"created_at"`
+	UpdatedAt    time.Time       `json:"updated_at"`
+	StartedAt    *time.Time      `json:"started_at,omitempty"`
+	CompletedAt  *time.Time      `json:"completed_at,omitempty"`
 }
 
 type TokenPair struct {

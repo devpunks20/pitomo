@@ -1,4 +1,5 @@
 export type Locale = "ru" | "en" | "kk" | "zh";
+export type Theme = "light" | "dark";
 
 export type User = {
   id: number;

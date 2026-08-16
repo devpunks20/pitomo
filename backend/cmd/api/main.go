@@ -53,6 +53,7 @@ func main() {
 	authH := handlers.NewAuthHandler(authSvc, cfg)
 	petsH := handlers.NewPetsHandler(pool, cfg, authSvc)
 	internalH := handlers.NewInternalHandler(pool, cfg)
+	scansH := handlers.NewPassportScansHandler(pool, cfg)
 
 	if logoPath := os.Getenv("PITOMO_LOGO_PATH"); logoPath != "" {
 		pdf.SetLogoPath(logoPath)
@@ -106,6 +107,10 @@ func main() {
 			p.Post("/{id}/photo", petsH.UploadPhoto)
 			p.Get("/{id}/photo", petsH.GetPhoto)
 			p.Get("/{id}/passport.pdf", petsH.ExportPassportPDF)
+		})
+		pr.Route("/passport-scans", func(sr chi.Router) {
+			sr.Post("/", scansH.Upload)
+			sr.Get("/{id}", scansH.Get)
 		})
 	})
 
