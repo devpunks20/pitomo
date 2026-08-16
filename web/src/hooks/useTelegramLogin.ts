@@ -26,6 +26,9 @@ export function useTelegramLogin({ onSuccess }: UseTelegramLoginOptions = {}) {
     }
   }, []);
 
+  const onSuccessRef = useRef(onSuccess);
+  onSuccessRef.current = onSuccess;
+
   const finish = useCallback(
     (access: string, refresh: string, user: User) => {
       stopPoll();
@@ -34,9 +37,9 @@ export function useTelegramLogin({ onSuccess }: UseTelegramLoginOptions = {}) {
       setState("idle");
       setDeeplink(null);
       tokenRef.current = null;
-      onSuccess?.(user);
+      onSuccessRef.current?.(user);
     },
-    [onSuccess, stopPoll],
+    [stopPoll],
   );
 
   const startPoll = useCallback(

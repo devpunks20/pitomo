@@ -17,7 +17,8 @@ export function AuthPage() {
 
   useEffect(() => {
     void startLogin();
-  }, [startLogin]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on mount
+  }, []);
 
   return (
     <div className="auth-page">
