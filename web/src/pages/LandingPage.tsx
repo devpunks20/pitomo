@@ -1,4 +1,5 @@
-import { CTA, Features, Footer, Header, Hero, HowItWorks } from "../components/LandingBlocks";
+import { CTA, Features, Footer, Header, Hero, HowItWorks, Trust } from "../components/LandingBlocks";
+import { WalkingPets } from "../components/WalkingPets";
 
 type LandingPageProps = {
   theme: "light" | "dark";
@@ -13,9 +14,11 @@ export function LandingPage({ theme, onToggleTheme }: LandingPageProps) {
         <Hero />
         <Features />
         <HowItWorks />
+        <Trust />
         <CTA />
       </main>
       <Footer />
+      <WalkingPets />
     </>
   );
 }

@@ -1,22 +1,40 @@
 import { motion } from "framer-motion";
+import { PitomoLogo } from "./Logo";
 
 type HeaderProps = {
   theme: "light" | "dark";
   onToggleTheme: () => void;
 };
 
+const fadeUp = {
+  hidden: { opacity: 0, y: 24 },
+  visible: { opacity: 1, y: 0 },
+};
+
+const stagger = {
+  visible: { transition: { staggerChildren: 0.08 } },
+};
+
 export function Header({ theme, onToggleTheme }: HeaderProps) {
   return (
-    <header className="container" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "1.25rem 0" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", fontWeight: 700, fontSize: "1.1rem" }}>
-        <span style={{ width: 36, height: 36, borderRadius: 12, background: "var(--accent-soft)", display: "grid", placeItems: "center" }}>🐾</span>
-        Pitomo
-      </div>
-      <div style={{ display: "flex", gap: "0.75rem", alignItems: "center" }}>
-        <button className="btn btn-secondary" onClick={onToggleTheme} aria-label="Toggle theme">
-          {theme === "light" ? "🌙" : "☀️"}
-        </button>
-        <a href="#cta" className="btn btn-primary">Начать</a>
+    <header className="site-header">
+      <div className="container site-header__inner">
+        <a href="#" aria-label="Pitomo — на главную">
+          <PitomoLogo size={38} />
+        </a>
+        <nav className="site-header__nav" aria-label="Основная навигация">
+          <a href="#features">Возможности</a>
+          <a href="#how">Как работает</a>
+          <a href="#trust">Надёжность</a>
+        </nav>
+        <div className="site-header__actions">
+          <button className="btn btn-icon" onClick={onToggleTheme} aria-label="Переключить тему">
+            {theme === "light" ? "🌙" : "☀️"}
+          </button>
+          <a href="#cta" className="btn btn-primary">
+            Начать
+          </a>
+        </div>
       </div>
     </header>
   );
@@ -24,72 +42,121 @@ export function Header({ theme, onToggleTheme }: HeaderProps) {
 
 export function Hero() {
   return (
-    <section className="section" style={{ paddingTop: "2rem", background: "var(--hero-glow)" }}>
-      <div className="container" style={{ display: "grid", gridTemplateColumns: "1.1fr 0.9fr", gap: "2rem", alignItems: "center" }}>
-        <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }}>
-          <p className="muted" style={{ letterSpacing: "0.08em", textTransform: "uppercase", fontSize: "0.8rem", marginBottom: "1rem" }}>
-            Международные ветпаспорта
-          </p>
-          <h1 style={{ fontSize: "clamp(2.4rem, 5vw, 4rem)", lineHeight: 1.05, margin: "0 0 1rem" }}>
-            Цифровой паспорт вашего питомца — мягко, быстро, без бумажной суеты
-          </h1>
-          <p className="muted" style={{ fontSize: "1.1rem", lineHeight: 1.7, maxWidth: "38rem" }}>
-            Pitomo распознаёт страницы бумажного паспорта, извлекает вакцинации и обработки и собирает историю здоровья в одном месте.
-          </p>
-          <div style={{ display: "flex", gap: "1rem", marginTop: "2rem", flexWrap: "wrap" }}>
-            <a href="#cta" className="btn btn-primary">Попробовать бесплатно</a>
-            <a href="#how" className="btn btn-secondary">Как это работает</a>
-          </div>
-        </motion.div>
+    <section className="section section--hero">
+      <div className="container hero-grid">
         <motion.div
-          className="card"
-          initial={{ opacity: 0, scale: 0.96 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.7, delay: 0.1 }}
-          style={{ padding: "1.5rem", minHeight: 360, position: "relative", overflow: "hidden" }}
+          initial="hidden"
+          animate="visible"
+          variants={stagger}
         >
-          <div style={{ position: "absolute", inset: 0, background: "linear-gradient(160deg, var(--accent-soft), transparent 60%)" }} />
-          <div style={{ position: "relative" }}>
-            <p className="muted">Предпросмотр карточки</p>
-            <h3 style={{ marginTop: "0.5rem" }}>Барни · Golden Retriever</h3>
-            <ul style={{ paddingLeft: "1.1rem", lineHeight: 1.8 }}>
-              <li>Rabies — 12.03.2025</li>
-              <li>DHPPi — 08.01.2025</li>
-              <li>Anti-parasitic — 15.11.2024</li>
-            </ul>
-          </div>
+          <motion.p className="section-label" variants={fadeUp} transition={{ duration: 0.5 }}>
+            Международные ветпаспорта
+          </motion.p>
+          <motion.h1 className="hero-title" variants={fadeUp} transition={{ duration: 0.6, delay: 0.05 }}>
+            Цифровой паспорт питомца — мягко, быстро, без бумажной суеты
+          </motion.h1>
+          <motion.p className="section-lead" variants={fadeUp} transition={{ duration: 0.6, delay: 0.1 }}>
+            Pitomo распознаёт страницы бумажного паспорта, извлекает вакцинации и обработки
+            и собирает историю здоровья вашего друга в одном красивом профиле.
+          </motion.p>
+          <motion.div className="hero-actions" variants={fadeUp} transition={{ duration: 0.6, delay: 0.15 }}>
+            <a href="#cta" className="btn btn-primary">
+              Попробовать бесплатно
+            </a>
+            <a href="#how" className="btn btn-secondary">
+              Как это работает
+            </a>
+          </motion.div>
+        </motion.div>
+
+        <motion.div
+          className="hero-image-wrap"
+          initial={{ opacity: 0, scale: 0.96, y: 20 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          transition={{ duration: 0.7, delay: 0.15 }}
+        >
+          <img
+            src="/images/hero-pet-passport.png"
+            alt="Золотистый ретriever рядом с международным ветеринарным паспортом"
+            width={640}
+            height={400}
+            loading="eager"
+          />
         </motion.div>
       </div>
     </section>
   );
 }
 
+const features = [
+  {
+    icon: "📄",
+    title: "OCR международных паспортов",
+    text: "GPT-4o-mini Vision читает рукописные и печатные записи на разных языках — от EU Pet Passport до локальных бланков.",
+  },
+  {
+    icon: "💉",
+    title: "История вакцинаций",
+    text: "Все прививки, обработки и даты автоматически попадают в хронологию — больше не нужно листать бумажные страницы.",
+  },
+  {
+    icon: "🐾",
+    title: "Профиль каждого питомца",
+    text: "Имя, порода, фото и медицинские заметки — всё в одном месте, доступном с телефона в любой момент.",
+  },
+  {
+    icon: "✈️",
+    title: "Готовность к путешествиям",
+    text: "Перед рейсом быстро проверьте срок действия прививок и экспортируйте данные для ветконтроля.",
+  },
+  {
+    icon: "🔐",
+    title: "Telegram-вход",
+    text: "Авторизация через бота за секунды — без паролей, длинных форм и потерянных писем подтверждения.",
+  },
+  {
+    icon: "🌙",
+    title: "Светлая и тёмная тема",
+    text: "Мягкий фиолетовый интерфейс, который приятен глазам днём и ночью — как приложение, которым хочется пользоваться.",
+  },
+];
+
 export function Features() {
-  const items = [
-    { title: "OCR международных паспортов", text: "GPT-4o-mini Vision читает рукописные и печатные записи на разных языках." },
-    { title: "Структурированная история", text: "Вакцинации, обработки и подсказки о питомце сохраняются в профиле." },
-    { title: "Telegram-вход", text: "Быстрая авторизация через бота — без паролей и длинных форм." },
-  ];
   return (
     <section className="section" id="features">
       <div className="container">
-        <h2 style={{ fontSize: "2rem", marginBottom: "1rem" }}>Почему Pitomo</h2>
-        <p className="muted" style={{ maxWidth: "40rem", marginBottom: "2rem" }}>
-          Мягкий интерфейс, тёмная и светлая темы, и инфраструктура, готовая к продакшену.
-        </p>
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: "-80px" }}
+          transition={{ duration: 0.5 }}
+        >
+          <p className="section-label">Возможности</p>
+          <h2 className="section-title">Всё для заботы о питомце — в одном сервисе</h2>
+          <p className="section-lead">
+            Pitomo превращает бумажный ветпаспорт в живой цифровой профиль с умным распознаванием и удобным доступом.
+          </p>
+        </motion.div>
+
         <div className="grid-3">
-          {items.map((item, i) => (
+          {features.map((item, i) => (
             <motion.article
               key={item.title}
-              className="card"
-              style={{ padding: "1.5rem" }}
-              initial={{ opacity: 0, y: 16 }}
+              className="card card--interactive"
+              style={{ padding: "1.75rem" }}
+              initial={{ opacity: 0, y: 24 }}
               whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ delay: i * 0.08 }}
+              viewport={{ once: true, margin: "-40px" }}
+              transition={{ delay: i * 0.06, duration: 0.45 }}
+              whileHover={{ y: -4 }}
             >
-              <h3>{item.title}</h3>
-              <p className="muted">{item.text}</p>
+              <div className="feature-icon" aria-hidden="true">
+                {item.icon}
+              </div>
+              <h3 style={{ margin: "0 0 0.5rem", fontSize: "1.1rem" }}>{item.title}</h3>
+              <p className="muted" style={{ margin: 0, lineHeight: 1.65 }}>
+                {item.text}
+              </p>
             </motion.article>
           ))}
         </div>
@@ -98,25 +165,133 @@ export function Features() {
   );
 }
 
+const steps = [
+  {
+    n: "01",
+    title: "Войдите через Telegram",
+    text: "Нажмите кнопку входа — бот подтвердит сессию и создаст ваш аккаунт за пару секунд.",
+  },
+  {
+    n: "02",
+    title: "Загрузите страницы паспорта",
+    text: "Сфотографируйте или загрузите сканы международного ветпаспорта — достаточно даже смартфона.",
+  },
+  {
+    n: "03",
+    title: "Получите цифровой профиль",
+    text: "Worker извлекает данные, структурирует записи и пополняет карточку питомца автоматически.",
+  },
+];
+
 export function HowItWorks() {
-  const steps = [
-    { n: "01", title: "Войдите через Telegram", text: "Нажмите кнопку входа — бот подтвердит сессию." },
-    { n: "02", title: "Загрузите страницы паспорта", text: "Сфотографируйте или загрузите сканы международного паспорта." },
-    { n: "03", title: "Получите цифровую карту", text: "Worker извлекает данные и пополняет профиль питомца." },
-  ];
   return (
-    <section className="section" id="how">
+    <section className="section section--soft" id="how">
       <div className="container">
-        <h2 style={{ fontSize: "2rem", marginBottom: "2rem" }}>Как это работает</h2>
-        <div className="grid-3">
-          {steps.map((step) => (
-            <div key={step.n} className="card" style={{ padding: "1.5rem" }}>
-              <div className="muted" style={{ fontWeight: 700, marginBottom: "0.5rem" }}>{step.n}</div>
-              <h3>{step.title}</h3>
-              <p className="muted">{step.text}</p>
-            </div>
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          transition={{ duration: 0.5 }}
+        >
+          <p className="section-label">Процесс</p>
+          <h2 className="section-title">Три шага — и паспорт оцифрован</h2>
+        </motion.div>
+
+        <div className="grid-3" style={{ marginTop: "2rem" }}>
+          {steps.map((step, i) => (
+            <motion.div
+              key={step.n}
+              className="card card--interactive"
+              style={{ padding: "1.75rem" }}
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ delay: i * 0.1, duration: 0.45 }}
+              whileHover={{ y: -3 }}
+            >
+              <div className="step-number">{step.n}</div>
+              <h3 style={{ margin: "0 0 0.5rem" }}>{step.title}</h3>
+              <p className="muted" style={{ margin: 0, lineHeight: 1.65 }}>
+                {step.text}
+              </p>
+            </motion.div>
           ))}
         </div>
+
+        <motion.div
+          className="hero-image-wrap"
+          style={{ marginTop: "2.5rem", maxWidth: 720, marginInline: "auto" }}
+          initial={{ opacity: 0, y: 24 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          transition={{ duration: 0.55 }}
+        >
+          <img
+            src="/images/digital-profile.png"
+            alt="Цифровой профиль питомца с историей вакцинаций"
+            width={720}
+            height={540}
+            loading="lazy"
+          />
+        </motion.div>
+      </div>
+    </section>
+  );
+}
+
+export function Trust() {
+  return (
+    <section className="section" id="trust">
+      <div className="container trust-grid">
+        <motion.div
+          className="trust-image"
+          initial={{ opacity: 0, x: -24 }}
+          whileInView={{ opacity: 1, x: 0 }}
+          viewport={{ once: true }}
+          transition={{ duration: 0.55 }}
+        >
+          <img
+            src="/images/happy-owner.png"
+            alt="Счастливый владелец смотрит профиль питомца на телефоне"
+            width={560}
+            height={420}
+            loading="lazy"
+          />
+        </motion.div>
+
+        <motion.div
+          initial={{ opacity: 0, x: 24 }}
+          whileInView={{ opacity: 1, x: 0 }}
+          viewport={{ once: true }}
+          transition={{ duration: 0.55 }}
+        >
+          <p className="section-label">Доверие</p>
+          <h2 className="section-title">Создано для заботливых хозяев</h2>
+          <p className="section-lead" style={{ marginBottom: "1rem" }}>
+            Pitomo бережно хранит медицинские данные, работает на production-инфраструктуре
+            и помогает не пропустить важные сроки прививок перед поездкой или визитом к ветеринару.
+          </p>
+          <ul className="muted" style={{ lineHeight: 1.9, paddingLeft: "1.2rem", margin: "0 0 1.5rem" }}>
+            <li>Безопасная авторизация через Telegram</li>
+            <li>Асинхронная обработка сканов в фоне</li>
+            <li>Структурированные данные вместо рукописных записей</li>
+          </ul>
+
+          <div className="trust-stats">
+            <div className="trust-stat">
+              <strong>24/7</strong>
+              <span className="muted">доступ к профилю</span>
+            </div>
+            <div className="trust-stat">
+              <strong>AI</strong>
+              <span className="muted">распознавание OCR</span>
+            </div>
+            <div className="trust-stat">
+              <strong>🐾</strong>
+              <span className="muted">несколько питомцев</span>
+            </div>
+          </div>
+        </motion.div>
       </div>
     </section>
   );
@@ -128,19 +303,30 @@ export function CTA() {
   return (
     <section className="section" id="cta">
       <div className="container">
-        <motion.div className="card" style={{ padding: "2.5rem", textAlign: "center" }} initial={{ opacity: 0, y: 12 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
-          <h2 style={{ fontSize: "2rem", marginBottom: "0.75rem" }}>Готовы оцифровать паспорт?</h2>
-          <p className="muted" style={{ marginBottom: "1.5rem" }}>
-            Авторизация через Telegram будет подключена к backend — пока это placeholder кнопки.
+        <motion.div
+          className="card cta-card"
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true }}
+          transition={{ duration: 0.5 }}
+        >
+          <h2 className="section-title" style={{ marginBottom: "0.75rem" }}>
+            Готовы оцифровать паспорт?
+          </h2>
+          <p className="muted" style={{ maxWidth: "32rem", margin: "0 auto 1.75rem", lineHeight: 1.7 }}>
+            Присоединяйтесь к Pitomo — загрузите первые страницы паспорта и получите цифровую карточку
+            питомца уже сегодня. Бесплатно на старте.
           </p>
-          <button
+          <motion.button
             className="btn btn-primary"
+            whileHover={{ scale: 1.03 }}
+            whileTap={{ scale: 0.97 }}
             onClick={() => {
               window.open(`https://t.me/${botUsername}`, "_blank", "noopener,noreferrer");
             }}
           >
             Войти через Telegram
-          </button>
+          </motion.button>
         </motion.div>
       </div>
     </section>
@@ -149,8 +335,19 @@ export function CTA() {
 
 export function Footer() {
   return (
-    <footer className="container" style={{ padding: "2rem 0 3rem" }}>
-      <p className="muted" style={{ margin: 0 }}>© {new Date().getFullYear()} Pitomo · pitomo.go-rshok.ru</p>
+    <footer className="site-footer">
+      <div className="container site-footer__inner">
+        <PitomoLogo size={32} />
+        <div className="site-footer__links">
+          <a href="#features">Возможности</a>
+          <a href="#how">Как работает</a>
+          <a href="#trust">Надёжность</a>
+          <a href="#cta">Начать</a>
+        </div>
+        <p className="muted" style={{ margin: 0, fontSize: "0.9rem" }}>
+          © {new Date().getFullYear()} Pitomo · pitomo.go-rshok.ru
+        </p>
+      </div>
     </footer>
   );
 }
