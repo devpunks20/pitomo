@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/go-rshok/pitomo/backend/internal/apperrors"
 	"github.com/go-rshok/pitomo/backend/internal/config"
 	"github.com/go-rshok/pitomo/backend/internal/middleware"
 	"github.com/go-rshok/pitomo/backend/internal/models"
@@ -37,13 +38,13 @@ func (h *PassportScansHandler) Upload(w http.ResponseWriter, r *http.Request) {
 
 	r.Body = http.MaxBytesReader(w, r.Body, h.maxUpload)
 	if err := r.ParseMultipartForm(h.maxUpload); err != nil {
-		writeError(w, http.StatusBadRequest, "file too large or invalid multipart")
+		writeErrorCode(w, http.StatusBadRequest, apperrors.CodeFileTooLarge)
 		return
 	}
 
 	file, header, err := r.FormFile("passport")
 	if err != nil {
-		writeError(w, http.StatusBadRequest, "passport field required")
+		writeErrorCode(w, http.StatusBadRequest, apperrors.CodePassportFieldRequired)
 		return
 	}
 	defer file.Close()
@@ -58,14 +59,14 @@ func (h *PassportScansHandler) Upload(w http.ResponseWriter, r *http.Request) {
 	switch ext {
 	case ".jpg", ".jpeg", ".png", ".webp", ".gif", ".pdf":
 	default:
-		writeError(w, http.StatusBadRequest, "unsupported file type")
+		writeErrorCode(w, http.StatusBadRequest, apperrors.CodeUnsupportedFileType)
 		return
 	}
 
 	scanID := uuid.New().String()
 	dir := filepath.Join(h.scanDir, "users", strconv.FormatInt(userID, 10))
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		writeInternalError(w, err)
 		return
 	}
 
@@ -73,12 +74,12 @@ func (h *PassportScansHandler) Upload(w http.ResponseWriter, r *http.Request) {
 	fullPath := filepath.Join(dir, filename)
 	out, err := os.Create(fullPath)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, err.Error())
+		writeInternalError(w, err)
 		return
 	}
 	if _, err := io.Copy(out, file); err != nil {
 		out.Close()
-		writeError(w, http.StatusInternalServerError, err.Error())
+		writeInternalError(w, err)
 		return
 	}
 	out.Close()
@@ -94,7 +95,7 @@ func (h *PassportScansHandler) Upload(w http.ResponseWriter, r *http.Request) {
 	)
 	if err != nil {
 		_ = os.Remove(fullPath)
-		writeError(w, http.StatusInternalServerError, err.Error())
+		writeInternalError(w, err)
 		return
 	}
 
@@ -105,7 +106,7 @@ func (h *PassportScansHandler) Get(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.UserIDFromContext(r.Context())
 	id := chi.URLParam(r, "id")
 	if _, err := uuid.Parse(id); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid id")
+		writeErrorCode(w, http.StatusBadRequest, apperrors.CodeInvalidID)
 		return
 	}
 
@@ -120,7 +121,7 @@ func (h *PassportScansHandler) Get(w http.ResponseWriter, r *http.Request) {
 		&scan.StartedAt, &scan.CompletedAt,
 	)
 	if err != nil {
-		writeError(w, http.StatusNotFound, "scan not found")
+		writeErrorCode(w, http.StatusNotFound, apperrors.CodeScanNotFound)
 		return
 	}
 

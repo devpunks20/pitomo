@@ -24,6 +24,55 @@ function mapSex(raw: string | undefined, tr: (key: TranslationKey) => string): s
   return tr("sex_unknown");
 }
 
+function mergeHintMaps(maps: Record<string, string>[]): Record<string, string> {
+  const merged: Record<string, string> = {};
+  for (const hints of maps) {
+    for (const [key, value] of Object.entries(hints)) {
+      const trimmed = value?.trim();
+      if (trimmed && !merged[key]?.trim()) merged[key] = trimmed;
+    }
+  }
+  return merged;
+}
+
+function recordKey(record: Record<string, string>, fields: string[]): string {
+  return fields.map((f) => (record[f] ?? "").trim().toLowerCase()).join("|");
+}
+
+function dedupeRecords(records: Record<string, string>[], keyFields: string[]): Record<string, string>[] {
+  const seen = new Set<string>();
+  const result: Record<string, string>[] = [];
+  for (const record of records) {
+    const key = recordKey(record, keyFields);
+    if (!key.replace(/\|/g, "").trim()) continue;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(record);
+  }
+  return result;
+}
+
+export function mergeOcrResults(results: PassportScanOCR[]): PassportScanOCR {
+  if (results.length === 0) return {};
+  if (results.length === 1) return results[0];
+
+  const petHints = mergeHintMaps(results.map((r) => r.pet_hints ?? {}));
+  const vaccinations = dedupeRecords(
+    results.flatMap((r) => r.vaccinations ?? []),
+    ["vaccine_name", "administered_at", "date", "batch_number", "batch"],
+  );
+  const treatments = dedupeRecords(
+    results.flatMap((r) => r.treatments ?? []),
+    ["treatment_name", "product_name", "administered_at", "date"],
+  );
+  const rawNotes = results
+    .map((r) => (r as PassportScanOCR & { raw_notes?: string }).raw_notes?.trim())
+    .filter(Boolean)
+    .join("\n");
+
+  return { pet_hints: petHints, vaccinations, treatments, ...(rawNotes ? { raw_notes: rawNotes } : {}) };
+}
+
 export function ocrToPetPayload(
   ocr: PassportScanOCR,
   tr: (key: TranslationKey) => string,
@@ -56,6 +105,11 @@ export function ocrToPetPayload(
         }))
       : base.treatments;
 
+  const notesParts: string[] = [];
+  if (hints.owner_name) notesParts.push(`Владелец: ${hints.owner_name}`);
+  const rawNotes = (ocr as PassportScanOCR & { raw_notes?: string }).raw_notes?.trim();
+  if (rawNotes) notesParts.push(rawNotes);
+
   return {
     ...base,
     name: hints.name ?? "",
@@ -63,11 +117,12 @@ export function ocrToPetPayload(
     breed: hints.breed ?? "",
     sex: mapSex(hints.sex, tr),
     color: hints.color ?? "",
+    birth_date: hints.birth_date ? dateOnly(hints.birth_date) : null,
     microchip: hints.microchip ?? "",
     passport_number: hints.passport_number ?? "",
     tattoo: hints.tattoo ?? "",
-    vaccinations,
-    treatments,
-    notes: hints.owner_name ? `Владелец: ${hints.owner_name}` : "",
+    vaccinations: vaccinations.length ? vaccinations : base.vaccinations,
+    treatments: treatments.length ? treatments : base.treatments,
+    notes: notesParts.join("\n"),
   };
 }

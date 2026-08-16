@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/go-rshok/pitomo/backend/internal/apperrors"
 	"github.com/go-rshok/pitomo/backend/internal/auth"
 )
 
@@ -18,18 +19,18 @@ func JWT(tokens *auth.TokenService) func(http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			header := r.Header.Get("Authorization")
 			if !strings.HasPrefix(header, "Bearer ") {
-				http.Error(w, `{"error":"unauthorized"}`, http.StatusUnauthorized)
+				apperrors.Write(w, http.StatusUnauthorized, apperrors.CodeUnauthorized)
 				return
 			}
 			tokenStr := strings.TrimPrefix(header, "Bearer ")
 			claims, err := tokens.Parse(tokenStr, "access")
 			if err != nil {
-				http.Error(w, `{"error":"unauthorized"}`, http.StatusUnauthorized)
+				apperrors.Write(w, http.StatusUnauthorized, apperrors.CodeUnauthorized)
 				return
 			}
 			userID, ok := claims["sub"].(float64)
 			if !ok {
-				http.Error(w, `{"error":"unauthorized"}`, http.StatusUnauthorized)
+				apperrors.Write(w, http.StatusUnauthorized, apperrors.CodeUnauthorized)
 				return
 			}
 			sessionID, _ := claims["sid"].(string)
@@ -45,7 +46,7 @@ func InternalToken(expected string) func(http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			token := r.Header.Get("X-Internal-Token")
 			if token == "" || token != expected {
-				http.Error(w, `{"error":"unauthorized"}`, http.StatusUnauthorized)
+				apperrors.Write(w, http.StatusUnauthorized, apperrors.CodeUnauthorized)
 				return
 			}
 			next.ServeHTTP(w, r)

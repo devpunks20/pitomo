@@ -12,7 +12,7 @@ export function PetDetailPage() {
   const { id } = useParams<{ id: string }>();
   const petId = Number(id);
   const { tr, locale } = useLocale();
-  const { showToast } = useToast();
+  const { showSuccess, showErrorFrom } = useToast();
   const navigate = useNavigate();
 
   const [pet, setPet] = useState<Pet | null>(null);
@@ -26,9 +26,9 @@ export function PetDetailPage() {
     if (!petId) return;
     fetchPet(petId)
       .then(setPet)
-      .catch(() => showToast(tr("error_load")))
+      .catch((e) => showErrorFrom(e))
       .finally(() => setLoading(false));
-  }, [petId, showToast, tr]);
+  }, [petId, showErrorFrom]);
 
   const onSave = async (payload: PetPayload, photoFile?: File | null) => {
     if (!pet) return;
@@ -39,15 +39,15 @@ export function PetDetailPage() {
         try {
           const url = await uploadPetPhoto(pet.id, photoFile);
           updated = { ...updated, photo_url: url };
-        } catch {
-          /* photo endpoint may be unavailable */
+        } catch (e) {
+          showErrorFrom(e);
         }
       }
       setPet(updated);
       setEditing(false);
-      showToast(tr("save"));
-    } catch {
-      showToast(tr("error_save"));
+      showSuccess("save");
+    } catch (e) {
+      showErrorFrom(e);
     } finally {
       setSaving(false);
     }
@@ -58,8 +58,8 @@ export function PetDetailPage() {
     try {
       await deletePet(pet.id);
       navigate("/app/pets", { replace: true });
-    } catch {
-      showToast(tr("error_save"));
+    } catch (e) {
+      showErrorFrom(e);
     }
   };
 
@@ -68,8 +68,8 @@ export function PetDetailPage() {
     setPdfLoading(true);
     try {
       await downloadPetPassport(pet.id, `${pet.name}-passport.pdf`);
-    } catch {
-      showToast(tr("error_load"));
+    } catch (e) {
+      showErrorFrom(e);
     } finally {
       setPdfLoading(false);
     }

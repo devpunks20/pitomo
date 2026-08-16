@@ -1,17 +1,19 @@
 import { useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuthLabConfirm } from "../api/authApi";
-import { displayName } from "../auth";
 import { PitomoLogo } from "../components/Logo";
+import { useLocale } from "../context/LocaleContext";
 import { useTelegramLogin } from "../hooks/useTelegramLogin";
+import { errorCodeToTranslationKey } from "../utils/errors";
 
 export function AuthPage() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { tr } = useLocale();
   const from = (location.state as { from?: string } | null)?.from || "/app";
   const authLab = useAuthLabConfirm();
 
-  const { state, error, deeplink, startLogin, cancelLogin, labConfirm, isBusy } = useTelegramLogin({
+  const { state, errorCode, deeplink, startLogin, cancelLogin, labConfirm, isBusy } = useTelegramLogin({
     onSuccess: () => navigate(from, { replace: true }),
   });
 
@@ -19,6 +21,8 @@ export function AuthPage() {
     void startLogin();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on mount
   }, []);
+
+  const errorMessage = errorCode ? tr(errorCodeToTranslationKey(errorCode)) : tr("error_UNKNOWN");
 
   return (
     <div className="auth-page">
@@ -68,7 +72,7 @@ export function AuthPage() {
 
           {state === "expired" ? (
             <div className="auth-card__status">
-              <p className="auth-card__error">Сессия входа истекла. Попробуйте снова.</p>
+              <p className="auth-card__error">{tr("auth_session_expired")}</p>
               <button type="button" className="btn btn-primary" onClick={() => void startLogin()}>
                 Повторить вход
               </button>
@@ -77,7 +81,7 @@ export function AuthPage() {
 
           {state === "error" ? (
             <div className="auth-card__status">
-              <p className="auth-card__error">{error || "Не удалось начать вход"}</p>
+              <p className="auth-card__error">{errorMessage}</p>
               <button type="button" className="btn btn-primary" onClick={() => void startLogin()}>
                 Повторить
               </button>

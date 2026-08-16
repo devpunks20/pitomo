@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthGate } from "./components/AuthGate";
+import { LocaleProvider } from "./context/LocaleContext";
 import { ToastProvider } from "./context/ToastContext";
 import { AuthPage } from "./pages/AuthPage";
 import { DashboardPage } from "./pages/DashboardPage";
@@ -8,8 +9,9 @@ import "./styles/dashboard.css";
 
 export function App() {
   return (
-    <ToastProvider>
-      <BrowserRouter>
+    <LocaleProvider>
+      <ToastProvider>
+        <BrowserRouter>
         <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/auth" element={<AuthPage />} />
@@ -24,7 +26,8 @@ export function App() {
           <Route path="/dashboard" element={<Navigate to="/app" replace />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
-      </BrowserRouter>
-    </ToastProvider>
+        </BrowserRouter>
+      </ToastProvider>
+    </LocaleProvider>
   );
 }

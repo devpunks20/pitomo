@@ -63,10 +63,13 @@ func (v *VisionExtractor) extractOpenAI(imagePath string) (*ExtractionResult, er
 	}
 
 	prompt := `Extract structured data from this INTERNATIONAL pet passport page image.
+The page may contain printed text, handwritten entries, veterinary stickers/labels, and clinic stamps.
+Read handwritten text and sticker labels carefully; include every vaccination and treatment record visible on this page.
 Return JSON only with keys: pet_hints (object), vaccinations (array of objects), treatments (array of objects), raw_notes (string).
-pet_hints may include: name, species, breed, microchip, owner_name, passport_number.
-Each vaccination: vaccine_name, administered_at, batch_number, veterinarian.
-Each treatment: treatment_name, administered_at, product_name.`
+pet_hints may include: name, species, breed, sex, color, microchip, tattoo, owner_name, passport_number, birth_date.
+Each vaccination: vaccine_name, product_name, administered_at, batch_number, dose, veterinarian.
+Each treatment: treatment_name, product_name, administered_at, active_substance, dose.
+Put uncertain readings and any extra details in raw_notes.`
 
 	payload := map[string]any{
 		"model": v.cfg.OpenAIVisionModel,

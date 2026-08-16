@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { labConfirmLogin, pollTgStatus, startTgLogin, useAuthLabConfirm } from "../api/authApi";
 import { setStoredUser, setTokens } from "../auth";
 import type { User } from "../types";
+import { resolveErrorCode, type ErrorCode } from "../utils/errors";
 
 type LoginState = "idle" | "loading" | "waiting" | "expired" | "error";
 
@@ -12,7 +13,7 @@ type UseTelegramLoginOptions = {
 export function useTelegramLogin({ onSuccess }: UseTelegramLoginOptions = {}) {
   const authLab = useAuthLabConfirm();
   const [state, setState] = useState<LoginState>("idle");
-  const [error, setError] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<ErrorCode | null>(null);
   const [deeplink, setDeeplink] = useState<string | null>(null);
 
   const tokenRef = useRef<string | null>(null);
@@ -69,7 +70,7 @@ export function useTelegramLogin({ onSuccess }: UseTelegramLoginOptions = {}) {
     const requestId = ++requestRef.current;
     stopPoll();
     tokenRef.current = null;
-    setError(null);
+    setErrorCode(null);
     setState("loading");
     setDeeplink(null);
 
@@ -84,7 +85,7 @@ export function useTelegramLogin({ onSuccess }: UseTelegramLoginOptions = {}) {
     } catch (e) {
       if (requestId !== requestRef.current) return;
       setState("error");
-      setError(e instanceof Error ? e.message : "Не удалось начать вход");
+      setErrorCode(resolveErrorCode(e));
     }
   }, [startPoll, stopPoll]);
 
@@ -94,7 +95,7 @@ export function useTelegramLogin({ onSuccess }: UseTelegramLoginOptions = {}) {
     tokenRef.current = null;
     setState("idle");
     setDeeplink(null);
-    setError(null);
+    setErrorCode(null);
   }, [stopPoll]);
 
   const labConfirm = useCallback(async () => {
@@ -121,7 +122,7 @@ export function useTelegramLogin({ onSuccess }: UseTelegramLoginOptions = {}) {
 
   return {
     state,
-    error,
+    errorCode,
     deeplink,
     authLab,
     startLogin,

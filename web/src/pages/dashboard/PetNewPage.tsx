@@ -10,7 +10,7 @@ import { emptyPetPayload } from "../../utils/petUtils";
 
 export function PetNewPage() {
   const { tr } = useLocale();
-  const { showToast } = useToast();
+  const { showErrorFrom } = useToast();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [formKey, setFormKey] = useState(0);
@@ -25,13 +25,13 @@ export function PetNewPage() {
         try {
           const url = await uploadPetPhoto(pet.id, photoFile);
           pet = { ...pet, photo_url: url };
-        } catch {
-          showToast(tr("error_save"));
+        } catch (e) {
+          showErrorFrom(e);
         }
       }
       navigate(`/app/pets/${pet.id}`, { replace: true });
-    } catch {
-      showToast(tr("error_save"));
+    } catch (e) {
+      showErrorFrom(e);
     } finally {
       setLoading(false);
     }

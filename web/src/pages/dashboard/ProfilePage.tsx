@@ -9,7 +9,7 @@ import { useToast } from "../../context/ToastContext";
 
 export function ProfilePage() {
   const { tr } = useLocale();
-  const { showToast } = useToast();
+  const { showSuccess, showErrorFrom } = useToast();
   const navigate = useNavigate();
   const user = getStoredUser();
 
@@ -27,8 +27,8 @@ export function ProfilePage() {
         setBirthDate(u.birth_date ?? "");
         setEmail(u.email ?? "");
       })
-      .catch(() => {});
-  }, []);
+      .catch((e) => showErrorFrom(e));
+  }, [showErrorFrom]);
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -41,9 +41,9 @@ export function ProfilePage() {
         email: email || undefined,
       });
       setStoredUser(updated);
-      showToast(tr("save"));
-    } catch {
-      showToast(tr("error_save"));
+      showSuccess("save");
+    } catch (e) {
+      showErrorFrom(e);
     } finally {
       setSaving(false);
     }

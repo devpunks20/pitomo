@@ -1,10 +1,12 @@
 import { apiUrl, authedFetch } from "../auth";
-import { parseApiError } from "./client";
+import { mergeOcrResults } from "../utils/scanUtils";
+import { ApiError, parseApiError } from "./client";
 
 export type PassportScanOCR = {
   pet_hints?: Record<string, string>;
   vaccinations?: Record<string, string>[];
   treatments?: Record<string, string>[];
+  raw_notes?: string;
 };
 
 export type PassportScan = {
@@ -42,8 +44,35 @@ export async function waitForPassportScan(
       return scan;
     }
     if (Date.now() - started > timeoutMs) {
-      throw new Error("scan_timeout");
+      throw new ApiError("SCAN_TIMEOUT", 408);
     }
     await new Promise((r) => setTimeout(r, intervalMs));
   }
+}
+
+export async function scanPassportFiles(
+  files: File[],
+  onProgress?: (current: number, total: number) => void,
+): Promise<{ ocr: PassportScanOCR; photoFile?: File }> {
+  if (files.length === 0) {
+    throw new ApiError("PASSPORT_FIELD_REQUIRED", 400);
+  }
+
+  const ocrResults: PassportScanOCR[] = [];
+  let photoFile: File | undefined;
+
+  for (let i = 0; i < files.length; i++) {
+    onProgress?.(i + 1, files.length);
+    const created = await uploadPassportScan(files[i]);
+    const scan = await waitForPassportScan(created.id);
+    if (scan.status === "failed") {
+      throw new ApiError("SCAN_FAILED", 500);
+    }
+    ocrResults.push(scan.ocr_result ?? {});
+    if (!photoFile && files[i].type.startsWith("image/")) {
+      photoFile = files[i];
+    }
+  }
+
+  return { ocr: mergeOcrResults(ocrResults), photoFile };
 }

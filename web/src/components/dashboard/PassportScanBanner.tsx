@@ -1,5 +1,5 @@
 import { useRef, useState, type ChangeEvent } from "react";
-import { uploadPassportScan, waitForPassportScan } from "../../api/passportScanApi";
+import { scanPassportFiles } from "../../api/passportScanApi";
 import { useLocale } from "../../context/LocaleContext";
 import { useToast } from "../../context/ToastContext";
 import type { PetPayload } from "../../types";
@@ -14,58 +14,73 @@ type ScanState = "idle" | "uploading" | "processing" | "done";
 
 export function PassportScanBanner({ onPrefill, disabled }: PassportScanBannerProps) {
   const { tr } = useLocale();
-  const { showToast } = useToast();
+  const { showSuccess, showErrorFrom } = useToast();
   const inputRef = useRef<HTMLInputElement>(null);
   const [state, setState] = useState<ScanState>("idle");
-  const [preview, setPreview] = useState("");
+  const [previews, setPreviews] = useState<string[]>([]);
+  const [progress, setProgress] = useState<{ current: number; total: number } | null>(null);
 
   const onFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const files = Array.from(e.target.files ?? []);
     e.target.value = "";
-    if (!file || disabled) return;
+    if (files.length === 0 || disabled) return;
 
-    if (file.type.startsWith("image/")) {
-      setPreview(URL.createObjectURL(file));
-    } else {
-      setPreview("");
-    }
+    setPreviews(
+      files
+        .filter((f) => f.type.startsWith("image/"))
+        .slice(0, 4)
+        .map((f) => URL.createObjectURL(f)),
+    );
 
     setState("uploading");
+    setProgress({ current: 0, total: files.length });
     try {
-      const created = await uploadPassportScan(file);
       setState("processing");
-      const scan = await waitForPassportScan(created.id);
+      const { ocr, photoFile } = await scanPassportFiles(files, (current, total) => {
+        setProgress({ current, total });
+      });
 
-      if (scan.status === "failed") {
-        showToast(scan.error_message || tr("scan_error"));
-        setState("idle");
-        return;
-      }
-
-      const ocr = scan.ocr_result ?? {};
       const payload = ocrToPetPayload(ocr, tr);
-      onPrefill(payload, file.type.startsWith("image/") ? file : undefined);
+      onPrefill(payload, photoFile);
       setState("done");
-      showToast(tr("scan_success"));
-    } catch {
-      showToast(tr("scan_error"));
+      showSuccess("scan_success");
+    } catch (e) {
+      showErrorFrom(e);
       setState("idle");
+      setPreviews([]);
+    } finally {
+      setProgress(null);
     }
   };
 
   const busy = state === "uploading" || state === "processing";
 
+  const statusText = busy
+    ? progress && progress.total > 1
+      ? tr("scan_passport_processing_page", {
+          current: progress.current,
+          total: progress.total,
+        })
+      : tr("scan_passport_processing")
+    : tr("scan_passport_lead");
+
   return (
     <section className="passport-scan card" aria-busy={busy}>
       <div className="passport-scan__body">
         <div className="passport-scan__icon" aria-hidden="true">
-          {preview ? <img src={preview} alt="" /> : "📄"}
+          {previews.length > 0 ? (
+            <div className="passport-scan__previews">
+              {previews.map((src) => (
+                <img key={src} src={src} alt="" />
+              ))}
+            </div>
+          ) : (
+            "📄"
+          )}
         </div>
         <div className="passport-scan__text">
           <h2 className="passport-scan__title">{tr("scan_passport_title")}</h2>
-          <p className="passport-scan__lead muted">
-            {busy ? tr("scan_passport_processing") : tr("scan_passport_lead")}
-          </p>
+          <p className="passport-scan__lead muted">{statusText}</p>
         </div>
         <label className={`btn btn-primary passport-scan__btn${busy ? " passport-scan__btn--busy" : ""}`}>
           {busy ? tr("scan_passport_processing") : tr("scan_passport_btn")}
@@ -73,6 +88,7 @@ export function PassportScanBanner({ onPrefill, disabled }: PassportScanBannerPr
             ref={inputRef}
             type="file"
             accept="image/*,.pdf"
+            multiple
             hidden
             disabled={disabled || busy}
             onChange={onFileChange}
