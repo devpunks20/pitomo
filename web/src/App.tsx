@@ -19,7 +19,7 @@ export function App({ theme, onToggleTheme }: AppProps) {
           <Route path="/" element={<LandingPage theme={theme} onToggleTheme={onToggleTheme} />} />
           <Route path="/auth" element={<AuthPage />} />
           <Route
-            path="/app"
+            path="/app/*"
             element={
               <AuthGate>
                 <DashboardPage />

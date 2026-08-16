@@ -5,6 +5,7 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/go-rshok/pitomo/backend/internal/auth"
 	"github.com/go-rshok/pitomo/backend/internal/config"
@@ -103,6 +104,46 @@ func (h *AuthHandler) Me(w http.ResponseWriter, r *http.Request) {
 	user, err := h.auth.GetUserByID(r.Context(), userID)
 	if err != nil {
 		writeError(w, http.StatusNotFound, "user not found")
+		return
+	}
+	writeJSON(w, http.StatusOK, user)
+}
+
+type updateMeRequest struct {
+	FirstName string  `json:"first_name"`
+	LastName  string  `json:"last_name"`
+	Email     string  `json:"email"`
+	BirthDate *string `json:"birth_date"`
+	Locale    string  `json:"locale"`
+}
+
+func (h *AuthHandler) UpdateMe(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.UserIDFromContext(r.Context())
+	var body updateMeRequest
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid body")
+		return
+	}
+
+	var birthDate *time.Time
+	if body.BirthDate != nil && *body.BirthDate != "" {
+		t, err := time.Parse("2006-01-02", *body.BirthDate)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "invalid birth_date")
+			return
+		}
+		birthDate = &t
+	}
+
+	user, err := h.auth.UpdateProfile(r.Context(), userID, auth.UpdateProfileInput{
+		FirstName: body.FirstName,
+		LastName:  body.LastName,
+		Email:     body.Email,
+		BirthDate: birthDate,
+		Locale:    body.Locale,
+	})
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	writeJSON(w, http.StatusOK, user)

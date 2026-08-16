@@ -19,6 +19,8 @@ import (
 	"github.com/go-rshok/pitomo/backend/internal/models"
 )
 
+var validLocales = map[string]bool{"ru": true, "en": true, "kk": true, "zh": true}
+
 type Service struct {
 	pool   *pgxpool.Pool
 	cfg    *config.Config
@@ -128,6 +130,43 @@ func (s *Service) Tokens() *TokenService {
 	return s.tokens
 }
 
+type UpdateProfileInput struct {
+	FirstName string
+	LastName  string
+	Email     string
+	BirthDate *time.Time
+	Locale    string
+}
+
+func (s *Service) UpdateProfile(ctx context.Context, userID int64, in UpdateProfileInput) (*models.User, error) {
+	locale := in.Locale
+	if locale == "" {
+		locale = "ru"
+	}
+	if !validLocales[locale] {
+		return nil, errors.New("invalid locale")
+	}
+	var u models.User
+	err := s.pool.QueryRow(ctx, `
+		UPDATE users SET
+			first_name = $2,
+			last_name = $3,
+			email = $4,
+			birth_date = $5,
+			locale = $6,
+			updated_at = NOW()
+		WHERE id = $1
+		RETURNING id, tg_id, username, first_name, last_name, photo_url, email, birth_date, locale, created_at, updated_at
+	`, userID, in.FirstName, in.LastName, in.Email, in.BirthDate, locale).Scan(
+		&u.ID, &u.TgID, &u.Username, &u.FirstName, &u.LastName, &u.PhotoURL,
+		&u.Email, &u.BirthDate, &u.Locale, &u.CreatedAt, &u.UpdatedAt,
+	)
+	if err != nil {
+		return nil, err
+	}
+	return &u, nil
+}
+
 func (s *Service) upsertTelegramUser(ctx context.Context, tgID, firstName, lastName, username, photoURL string) (*models.User, error) {
 	var u models.User
 	err := s.pool.QueryRow(ctx, `
@@ -137,14 +176,18 @@ func (s *Service) upsertTelegramUser(ctx context.Context, tgID, firstName, lastN
 			username = EXCLUDED.username,
 			first_name = EXCLUDED.first_name,
 			last_name = EXCLUDED.last_name,
-			photo_url = EXCLUDED.photo_url,
+			photo_url = CASE WHEN EXCLUDED.photo_url <> '' THEN EXCLUDED.photo_url ELSE users.photo_url END,
 			updated_at = NOW()
-		RETURNING id, tg_id, username, first_name, last_name, photo_url, created_at, updated_at
+		RETURNING id, tg_id, username, first_name, last_name, photo_url, email, birth_date, locale, created_at, updated_at
 	`, tgID, username, firstName, lastName, photoURL).Scan(
-		&u.ID, &u.TgID, &u.Username, &u.FirstName, &u.LastName, &u.PhotoURL, &u.CreatedAt, &u.UpdatedAt,
+		&u.ID, &u.TgID, &u.Username, &u.FirstName, &u.LastName, &u.PhotoURL,
+		&u.Email, &u.BirthDate, &u.Locale, &u.CreatedAt, &u.UpdatedAt,
 	)
 	if err != nil {
 		return nil, err
+	}
+	if u.Locale == "" {
+		u.Locale = "ru"
 	}
 	return &u, nil
 }
@@ -156,11 +199,17 @@ func (s *Service) GetUserByID(ctx context.Context, id int64) (*models.User, erro
 func (s *Service) getUserByID(ctx context.Context, id int64) (*models.User, error) {
 	var u models.User
 	err := s.pool.QueryRow(ctx, `
-		SELECT id, tg_id, username, first_name, last_name, photo_url, created_at, updated_at
+		SELECT id, tg_id, username, first_name, last_name, photo_url, email, birth_date, locale, created_at, updated_at
 		FROM users WHERE id = $1
-	`, id).Scan(&u.ID, &u.TgID, &u.Username, &u.FirstName, &u.LastName, &u.PhotoURL, &u.CreatedAt, &u.UpdatedAt)
+	`, id).Scan(
+		&u.ID, &u.TgID, &u.Username, &u.FirstName, &u.LastName, &u.PhotoURL,
+		&u.Email, &u.BirthDate, &u.Locale, &u.CreatedAt, &u.UpdatedAt,
+	)
 	if err != nil {
 		return nil, err
+	}
+	if u.Locale == "" {
+		u.Locale = "ru"
 	}
 	return &u, nil
 }
@@ -215,11 +264,11 @@ func (t *TokenService) Issue(ctx context.Context, pool *pgxpool.Pool, userID int
 
 func (t *TokenService) sign(userID int64, sessionID, typ string, ttl time.Duration) (string, error) {
 	claims := jwt.MapClaims{
-		"sub":  userID,
-		"sid":  sessionID,
-		"typ":  typ,
-		"exp":  time.Now().Add(ttl).Unix(),
-		"iat":  time.Now().Unix(),
+		"sub": userID,
+		"sid": sessionID,
+		"typ": typ,
+		"exp": time.Now().Add(ttl).Unix(),
+		"iat": time.Now().Unix(),
 	}
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	return token.SignedString([]byte(t.cfg.JWTSecret))

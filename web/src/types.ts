@@ -1,3 +1,5 @@
+export type Locale = "ru" | "en" | "kk" | "zh";
+
 export type User = {
   id: number;
   tg_id: string;
@@ -5,4 +7,66 @@ export type User = {
   first_name: string;
   last_name: string;
   photo_url: string;
+  email?: string;
+  birth_date?: string | null;
+  locale?: Locale;
+};
+
+export type Vaccination = {
+  id?: string;
+  vaccine_name: string;
+  product: string;
+  batch: string;
+  date: string;
+  dose: string;
+  vet: string;
+};
+
+export type Treatment = {
+  id?: string;
+  product: string;
+  substance: string;
+  dose: string;
+  date: string;
+  type: string;
+};
+
+export type Surgery = {
+  id?: string;
+  name: string;
+  date: string;
+  vet: string;
+  notes: string;
+};
+
+export type Pet = {
+  id: number;
+  user_id: number;
+  name: string;
+  species: string;
+  breed: string;
+  birth_date: string | null;
+  microchip: string;
+  notes: string;
+  sex: string;
+  color: string;
+  weight: string;
+  photo_url: string;
+  tattoo: string;
+  passport_number: string;
+  vaccinations: Vaccination[];
+  treatments: Treatment[];
+  surgeries: Surgery[];
+  created_at: string;
+  updated_at: string;
+};
+
+export type PetPayload = Omit<Pet, "id" | "user_id" | "created_at" | "updated_at">;
+
+export type ProfileUpdate = {
+  first_name?: string;
+  last_name?: string;
+  email?: string;
+  birth_date?: string | null;
+  locale?: Locale;
 };

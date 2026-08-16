@@ -1,0 +1,13 @@
+-- +goose Up
+ALTER TABLE treatments ADD COLUMN IF NOT EXISTS active_substance TEXT NOT NULL DEFAULT '';
+ALTER TABLE treatments ADD COLUMN IF NOT EXISTS dose TEXT NOT NULL DEFAULT '';
+ALTER TABLE treatments ADD COLUMN IF NOT EXISTS next_due_at DATE NULL;
+ALTER TABLE treatments ADD COLUMN IF NOT EXISTS veterinarian TEXT NOT NULL DEFAULT '';
+ALTER TABLE treatments ADD COLUMN IF NOT EXISTS treatment_type TEXT NOT NULL DEFAULT '';
+
+-- +goose Down
+ALTER TABLE treatments DROP COLUMN IF EXISTS treatment_type;
+ALTER TABLE treatments DROP COLUMN IF EXISTS veterinarian;
+ALTER TABLE treatments DROP COLUMN IF EXISTS next_due_at;
+ALTER TABLE treatments DROP COLUMN IF EXISTS dose;
+ALTER TABLE treatments DROP COLUMN IF EXISTS active_substance;

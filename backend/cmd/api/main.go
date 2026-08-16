@@ -19,6 +19,7 @@ import (
 	"github.com/go-rshok/pitomo/backend/internal/db"
 	"github.com/go-rshok/pitomo/backend/internal/handlers"
 	appmw "github.com/go-rshok/pitomo/backend/internal/middleware"
+	"github.com/go-rshok/pitomo/backend/internal/pdf"
 	"github.com/go-rshok/pitomo/backend/internal/telegram"
 )
 
@@ -50,8 +51,14 @@ func main() {
 
 	authSvc := auth.NewService(pool, cfg)
 	authH := handlers.NewAuthHandler(authSvc, cfg)
-	petsH := handlers.NewPetsHandler(pool)
+	petsH := handlers.NewPetsHandler(pool, cfg, authSvc)
 	internalH := handlers.NewInternalHandler(pool, cfg)
+
+	if logoPath := os.Getenv("PITOMO_LOGO_PATH"); logoPath != "" {
+		pdf.SetLogoPath(logoPath)
+	} else if _, err := os.Stat("assets/logo.png"); err == nil {
+		pdf.SetLogoPath("assets/logo.png")
+	}
 
 	r := chi.NewRouter()
 	r.Use(chimw.RequestID)
@@ -89,12 +96,16 @@ func main() {
 	r.Group(func(pr chi.Router) {
 		pr.Use(appmw.JWT(authSvc.Tokens()))
 		pr.Get("/me", authH.Me)
+		pr.Put("/me", authH.UpdateMe)
 		pr.Route("/pets", func(p chi.Router) {
 			p.Get("/", petsH.List)
 			p.Post("/", petsH.Create)
 			p.Get("/{id}", petsH.Get)
 			p.Put("/{id}", petsH.Update)
 			p.Delete("/{id}", petsH.Delete)
+			p.Post("/{id}/photo", petsH.UploadPhoto)
+			p.Get("/{id}/photo", petsH.GetPhoto)
+			p.Get("/{id}/passport.pdf", petsH.ExportPassportPDF)
 		})
 	})
 

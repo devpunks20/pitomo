@@ -1,34 +1,31 @@
-import { useState } from "react";
-import { NavLink, useNavigate } from "react-router-dom";
-import { displayName, getStoredUser, logout } from "../../auth";
+import { useState, type ReactNode } from "react";
+import { NavLink } from "react-router-dom";
+import { displayName, getStoredUser } from "../../auth";
+import { useLocale } from "../../context/LocaleContext";
 import { PitomoLogo } from "../Logo";
+
 type AppShellProps = {
   children: React.ReactNode;
 };
 
-const navItems = [
-  { id: "home", label: "Главная", icon: "🏠", to: "/app" },
-  { id: "pets", label: "Питомцы", icon: "🐾", to: "/app" },
-  { id: "reminders", label: "Напоминания", icon: "🔔", to: "/app" },
-  { id: "settings", label: "Настройки", icon: "⚙️", to: "/app" },
-];
-
 export function AppShell({ children }: AppShellProps) {
-  const navigate = useNavigate();
+  const { tr } = useLocale();
   const user = getStoredUser();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
-  const onLogout = () => {
-    logout();
-    navigate("/", { replace: true });
-  };
+  const navItems = [
+    { id: "home", label: tr("nav_home"), icon: "🏠", to: "/app" },
+    { id: "pets", label: tr("nav_pets"), icon: "🐾", to: "/app/pets" },
+    { id: "reminders", label: tr("nav_reminders"), icon: "🔔", to: "/app" },
+    { id: "settings", label: tr("nav_settings"), icon: "⚙️", to: "/app/settings" },
+  ];
 
   return (
     <div className="app-shell">
       <button
         type="button"
         className="app-shell__menu-toggle btn btn-icon"
-        aria-label="Меню"
+        aria-label={tr("nav_home")}
         onClick={() => setSidebarOpen((v) => !v)}
       >
         ☰
@@ -38,7 +35,7 @@ export function AppShell({ children }: AppShellProps) {
         <button
           type="button"
           className="app-shell__backdrop"
-          aria-label="Закрыть меню"
+          aria-label={tr("cancel")}
           onClick={() => setSidebarOpen(false)}
         />
       ) : null}
@@ -48,7 +45,7 @@ export function AppShell({ children }: AppShellProps) {
           <PitomoLogo size={34} />
         </div>
 
-        <nav className="app-sidebar__nav" aria-label="Навигация кабинета">
+        <nav className="app-sidebar__nav" aria-label={tr("cabinet")}>
           {navItems.map((item) => (
             <NavLink
               key={item.id}
@@ -66,7 +63,13 @@ export function AppShell({ children }: AppShellProps) {
           ))}
         </nav>
 
-        <div className="app-sidebar__user card">
+        <NavLink
+          to="/app/profile"
+          className={({ isActive }) =>
+            `app-sidebar__user card ${isActive ? "app-sidebar__user--active" : ""}`
+          }
+          onClick={() => setSidebarOpen(false)}
+        >
           <div className="app-sidebar__avatar" aria-hidden="true">
             {user?.photo_url ? (
               <img src={user.photo_url} alt="" />
@@ -76,31 +79,12 @@ export function AppShell({ children }: AppShellProps) {
           </div>
           <div className="app-sidebar__user-info">
             <strong>{displayName(user)}</strong>
-            <span className="muted">Профиль — скоро</span>
+            <span className="muted">{tr("nav_profile")}</span>
           </div>
-        </div>
-
+        </NavLink>
       </aside>
 
       <div className="app-main">
-        <header className="app-header">
-          <div>
-            <p className="section-label" style={{ marginBottom: "0.35rem" }}>
-              Личный кабинет
-            </p>
-            <h1 className="app-header__title">Привет, {displayName(user)}!</h1>
-          </div>
-          <div className="app-header__actions">
-            <span className="app-header__user">{displayName(user)}</span>
-            <button type="button" className="btn btn-secondary" onClick={onLogout}>
-              Выйти
-            </button>
-            <button type="button" className="btn btn-primary" disabled title="Скоро">
-              Добавить питомца
-            </button>
-          </div>
-        </header>
-
         <main className="app-content">{children}</main>
       </div>
     </div>
