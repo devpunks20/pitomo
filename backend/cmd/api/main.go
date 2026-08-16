@@ -19,6 +19,7 @@ import (
 	"github.com/go-rshok/pitomo/backend/internal/db"
 	"github.com/go-rshok/pitomo/backend/internal/handlers"
 	appmw "github.com/go-rshok/pitomo/backend/internal/middleware"
+	"github.com/go-rshok/pitomo/backend/internal/telegram"
 )
 
 func main() {
@@ -37,6 +38,15 @@ func main() {
 		log.Fatalf("db: %v", err)
 	}
 	defer pool.Close()
+
+	if webhookURL, err := telegram.SyncWebhook(ctx, cfg.TelegramBotToken, cfg.PublicBaseURL, cfg.TelegramWebhookSecret); err != nil {
+		if cfg.TelegramBotToken != "" {
+			log.Fatalf("telegram webhook: %v", err)
+		}
+		log.Printf("telegram webhook: %v", err)
+	} else if webhookURL != "" {
+		log.Printf("telegram webhook synced: %s", webhookURL)
+	}
 
 	authSvc := auth.NewService(pool, cfg)
 	authH := handlers.NewAuthHandler(authSvc, cfg)

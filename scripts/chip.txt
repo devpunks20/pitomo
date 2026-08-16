@@ -1,0 +1,15 @@
+curl 'https://new.animal-id.ru/api/search/getpet?id=900263001520992' \
+  -H 'Accept: application/json' \
+  -H 'Accept-Language: ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7' \
+  -H 'Connection: keep-alive' \
+  -H 'Content-Type: application/json' \
+  -b '_ym_uid=177122594184222755; _ym_d=1771225941; _ym_isad=1; _ym_visorc=w; mdd=0' \
+  -H 'If-None-Match: W/"3af-FKy2WLJcVLlMk680Yxi44DTgnwE"' \
+  -H 'Referer: https://new.animal-id.ru/' \
+  -H 'Sec-Fetch-Dest: empty' \
+  -H 'Sec-Fetch-Mode: cors' \
+  -H 'Sec-Fetch-Site: same-origin' \
+  -H 'User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36' \
+  -H 'sec-ch-ua: "Chromium";v="148", "Google Chrome";v="148", "Not/A)Brand";v="99"' \
+  -H 'sec-ch-ua-mobile: ?0' \
+  -H 'sec-ch-ua-platform: "Linux"'

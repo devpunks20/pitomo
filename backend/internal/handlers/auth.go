@@ -2,21 +2,28 @@ package handlers
 
 import (
 	"encoding/json"
+	"log"
 	"net/http"
 	"strconv"
 
 	"github.com/go-rshok/pitomo/backend/internal/auth"
 	"github.com/go-rshok/pitomo/backend/internal/config"
 	"github.com/go-rshok/pitomo/backend/internal/middleware"
+	"github.com/go-rshok/pitomo/backend/internal/telegram"
 )
 
 type AuthHandler struct {
 	auth *auth.Service
 	cfg  *config.Config
+	tg   *telegram.Client
 }
 
 func NewAuthHandler(authSvc *auth.Service, cfg *config.Config) *AuthHandler {
-	return &AuthHandler{auth: authSvc, cfg: cfg}
+	var tg *telegram.Client
+	if cfg.TelegramBotToken != "" {
+		tg = telegram.NewClient(cfg.TelegramBotToken)
+	}
+	return &AuthHandler{auth: authSvc, cfg: cfg, tg: tg}
 }
 
 func (h *AuthHandler) Start(w http.ResponseWriter, r *http.Request) {
@@ -104,6 +111,9 @@ func (h *AuthHandler) Me(w http.ResponseWriter, r *http.Request) {
 type telegramUpdate struct {
 	Message *struct {
 		Text string `json:"text"`
+		Chat *struct {
+			ID int64 `json:"id"`
+		} `json:"chat"`
 		From *struct {
 			ID        int64  `json:"id"`
 			Username  string `json:"username"`
@@ -139,6 +149,11 @@ func (h *AuthHandler) Webhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	from := update.Message.From
+	chatID := from.ID
+	if update.Message.Chat != nil {
+		chatID = update.Message.Chat.ID
+	}
+
 	err := h.auth.ConfirmFromTelegram(
 		r.Context(),
 		token,
@@ -149,10 +164,23 @@ func (h *AuthHandler) Webhook(w http.ResponseWriter, r *http.Request) {
 		"",
 	)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		log.Printf("telegram login confirm failed: %v", err)
+		h.sendTelegramReply(r, chatID, telegram.LoginFailedMessage(h.cfg.PublicBaseURL))
+		w.WriteHeader(http.StatusOK)
 		return
 	}
+
+	h.sendTelegramReply(r, chatID, telegram.LoginSuccessMessage(h.cfg.PublicBaseURL))
 	w.WriteHeader(http.StatusOK)
+}
+
+func (h *AuthHandler) sendTelegramReply(r *http.Request, chatID int64, text string) {
+	if h.tg == nil {
+		return
+	}
+	if err := h.tg.SendMessage(r.Context(), chatID, text, "HTML"); err != nil {
+		log.Printf("telegram sendMessage failed: %v", err)
+	}
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

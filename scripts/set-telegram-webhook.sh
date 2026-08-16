@@ -21,6 +21,9 @@ set +a
 
 WEBHOOK_URL="${PUBLIC_BASE_URL%/}/api/tg/webhook"
 
+echo "Deleting old webhook..."
+curl -fsS "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/deleteWebhook"
+echo
 echo "Setting webhook: $WEBHOOK_URL"
 curl -fsS "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/setWebhook" \
   -d "url=${WEBHOOK_URL}" \
