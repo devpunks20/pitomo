@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { CustomSelect } from "../../components/ui/CustomSelect";
+import { FormField } from "../../components/ui/FormField";
 import { localeLabels } from "../../i18n/translations";
 import { useLocale } from "../../context/LocaleContext";
 import { useToast } from "../../context/ToastContext";
@@ -22,6 +24,11 @@ export function SettingsPage() {
     }
   };
 
+  const localeOptions = locales.map((l) => ({
+    value: l,
+    label: localeLabels[l],
+  }));
+
   return (
     <div>
       <header className="page-header">
@@ -29,20 +36,14 @@ export function SettingsPage() {
       </header>
 
       <article className="card settings-card">
-        <label className="form-field">
-          <span>{tr("settings_locale")}</span>
-          <select
+        <FormField label={tr("settings_locale")}>
+          <CustomSelect
             value={locale}
+            onChange={(v) => onChange(v as Locale)}
+            options={localeOptions}
             disabled={saving}
-            onChange={(e) => onChange(e.target.value as Locale)}
-          >
-            {locales.map((l) => (
-              <option key={l} value={l}>
-                {localeLabels[l]}
-              </option>
-            ))}
-          </select>
-        </label>
+          />
+        </FormField>
       </article>
     </div>
   );

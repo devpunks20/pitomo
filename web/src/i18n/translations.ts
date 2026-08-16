@@ -89,6 +89,8 @@ const ru = {
   treatment_deworming: "Дегельминтизация",
   treatment_flea: "От блох и клещей",
   treatment_other: "Другое",
+  datepicker_clear: "Очистить",
+  datepicker_today: "Сегодня",
 } as const;
 
 const en: Record<TranslationKey, string> = {
@@ -178,6 +180,8 @@ const en: Record<TranslationKey, string> = {
   treatment_deworming: "Deworming",
   treatment_flea: "Flea & tick",
   treatment_other: "Other",
+  datepicker_clear: "Clear",
+  datepicker_today: "Today",
 };
 
 const kk: Record<TranslationKey, string> = {
@@ -267,6 +271,8 @@ const kk: Record<TranslationKey, string> = {
   treatment_deworming: "Гельминтозға қарсы",
   treatment_flea: "Блоха мен кенеден",
   treatment_other: "Басқа",
+  datepicker_clear: "Тазалау",
+  datepicker_today: "Бүгін",
 };
 
 const zh: Record<TranslationKey, string> = {
@@ -356,6 +362,8 @@ const zh: Record<TranslationKey, string> = {
   treatment_deworming: "驱虫",
   treatment_flea: "跳蚤/蜱虫",
   treatment_other: "其他",
+  datepicker_clear: "清除",
+  datepicker_today: "今天",
 };
 
 export const translations: Record<Locale, Record<TranslationKey, string>> = { ru, en, kk, zh };

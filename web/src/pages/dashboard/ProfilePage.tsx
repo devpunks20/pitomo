@@ -2,6 +2,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { fetchProfile, updateProfile } from "../../api/profileApi";
 import { displayName, getStoredUser, logout, setStoredUser } from "../../auth";
+import { CustomDatePicker } from "../../components/ui/CustomDatePicker";
+import { FormField } from "../../components/ui/FormField";
 import { useLocale } from "../../context/LocaleContext";
 import { useToast } from "../../context/ToastContext";
 
@@ -78,26 +80,21 @@ export function ProfilePage() {
         </div>
 
         <div className="pet-form__grid">
-          <label className="form-field">
-            <span>{tr("profile_first_name")}</span>
+          <FormField label={tr("profile_first_name")}>
             <input value={firstName} onChange={(e) => setFirstName(e.target.value)} />
-          </label>
-          <label className="form-field">
-            <span>{tr("profile_last_name")}</span>
+          </FormField>
+          <FormField label={tr("profile_last_name")}>
             <input value={lastName} onChange={(e) => setLastName(e.target.value)} />
-          </label>
-          <label className="form-field">
-            <span>{tr("profile_birth_date")}</span>
-            <input type="date" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} />
-          </label>
-          <label className="form-field">
-            <span>{tr("profile_email")}</span>
+          </FormField>
+          <FormField label={tr("profile_birth_date")}>
+            <CustomDatePicker value={birthDate} onChange={setBirthDate} />
+          </FormField>
+          <FormField label={tr("profile_email")}>
             <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="—" />
-          </label>
-          <label className="form-field">
-            <span>{tr("profile_telegram")}</span>
+          </FormField>
+          <FormField label={tr("profile_telegram")}>
             <input value={user.username ? `@${user.username}` : "—"} readOnly disabled />
-          </label>
+          </FormField>
         </div>
 
         <div className="pet-form__actions">

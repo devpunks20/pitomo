@@ -1,4 +1,7 @@
 import { useState, type ChangeEvent, type FormEvent } from "react";
+import { CustomDatePicker } from "../ui/CustomDatePicker";
+import { CustomSelect } from "../ui/CustomSelect";
+import { FormField } from "../ui/FormField";
 import type { PetPayload, Surgery, Treatment, Vaccination } from "../../types";
 import {
   emptyPetPayload,
@@ -62,51 +65,58 @@ export function PetForm({ initial, onSubmit, onCancel, submitLabel, loading }: P
     update("surgeries", next);
   };
 
+  const speciesOptions = [
+    { value: "", label: "—" },
+    { value: tr("species_dog"), label: tr("species_dog") },
+    { value: tr("species_cat"), label: tr("species_cat") },
+    { value: tr("species_other"), label: tr("species_other") },
+  ];
+
+  const sexOptions = [
+    { value: "", label: "—" },
+    { value: tr("sex_male"), label: tr("sex_male") },
+    { value: tr("sex_female"), label: tr("sex_female") },
+    { value: tr("sex_unknown"), label: tr("sex_unknown") },
+  ];
+
+  const treatmentTypeOptions = [
+    { value: "", label: "—" },
+    { value: tr("treatment_deworming"), label: tr("treatment_deworming") },
+    { value: tr("treatment_flea"), label: tr("treatment_flea") },
+    { value: tr("treatment_other"), label: tr("treatment_other") },
+  ];
+
   return (
     <form className="pet-form" onSubmit={handleSubmit}>
       <section className="pet-form__section card">
         <h3>{tr("section_basic")}</h3>
         <div className="pet-form__grid">
-          <label className="form-field">
-            <span>{tr("field_name")} *</span>
+          <FormField label={`${tr("field_name")} *`}>
             <input value={form.name} onChange={(e) => update("name", e.target.value)} required />
-          </label>
-          <label className="form-field">
-            <span>{tr("field_species")}</span>
-            <select value={form.species} onChange={(e) => update("species", e.target.value)}>
-              <option value="">—</option>
-              <option value={tr("species_dog")}>{tr("species_dog")}</option>
-              <option value={tr("species_cat")}>{tr("species_cat")}</option>
-              <option value={tr("species_other")}>{tr("species_other")}</option>
-            </select>
-          </label>
-          <label className="form-field">
-            <span>{tr("field_breed")}</span>
-            <input value={form.breed} onChange={(e) => update("breed", e.target.value)} />
-          </label>
-          <label className="form-field">
-            <span>{tr("field_sex")}</span>
-            <select value={form.sex} onChange={(e) => update("sex", e.target.value)}>
-              <option value="">—</option>
-              <option value={tr("sex_male")}>{tr("sex_male")}</option>
-              <option value={tr("sex_female")}>{tr("sex_female")}</option>
-              <option value={tr("sex_unknown")}>{tr("sex_unknown")}</option>
-            </select>
-          </label>
-          <label className="form-field">
-            <span>{tr("field_color")}</span>
-            <input value={form.color} onChange={(e) => update("color", e.target.value)} />
-          </label>
-          <label className="form-field">
-            <span>{tr("field_birth_date")}</span>
-            <input
-              type="date"
-              value={form.birth_date ?? ""}
-              onChange={(e) => update("birth_date", e.target.value || null)}
+          </FormField>
+          <FormField label={tr("field_species")}>
+            <CustomSelect
+              value={form.species}
+              onChange={(v) => update("species", v)}
+              options={speciesOptions}
             />
-          </label>
-          <label className="form-field">
-            <span>{tr("field_weight")}</span>
+          </FormField>
+          <FormField label={tr("field_breed")}>
+            <input value={form.breed} onChange={(e) => update("breed", e.target.value)} />
+          </FormField>
+          <FormField label={tr("field_sex")}>
+            <CustomSelect value={form.sex} onChange={(v) => update("sex", v)} options={sexOptions} />
+          </FormField>
+          <FormField label={tr("field_color")}>
+            <input value={form.color} onChange={(e) => update("color", e.target.value)} />
+          </FormField>
+          <FormField label={tr("field_birth_date")}>
+            <CustomDatePicker
+              value={form.birth_date ?? ""}
+              onChange={(v) => update("birth_date", v || null)}
+            />
+          </FormField>
+          <FormField label={tr("field_weight")}>
             <input
               type="number"
               min="0"
@@ -114,9 +124,8 @@ export function PetForm({ initial, onSubmit, onCancel, submitLabel, loading }: P
               value={form.weight}
               onChange={(e) => update("weight", e.target.value)}
             />
-          </label>
-          <label className="form-field form-field--photo">
-            <span>{tr("field_photo")}</span>
+          </FormField>
+          <FormField label={tr("field_photo")} className="form-field--photo">
             <div className="pet-form__photo">
               <div className="pet-form__photo-preview">
                 {photoPreview ? (
@@ -130,28 +139,25 @@ export function PetForm({ initial, onSubmit, onCancel, submitLabel, loading }: P
                 <input type="file" accept="image/*" hidden onChange={onPhotoChange} />
               </label>
             </div>
-          </label>
+          </FormField>
         </div>
       </section>
 
       <section className="pet-form__section card">
         <h3>{tr("section_identification")}</h3>
         <div className="pet-form__grid">
-          <label className="form-field">
-            <span>{tr("field_microchip")}</span>
+          <FormField label={tr("field_microchip")}>
             <input value={form.microchip} onChange={(e) => update("microchip", e.target.value)} />
-          </label>
-          <label className="form-field">
-            <span>{tr("field_tattoo")}</span>
+          </FormField>
+          <FormField label={tr("field_tattoo")}>
             <input value={form.tattoo} onChange={(e) => update("tattoo", e.target.value)} />
-          </label>
-          <label className="form-field">
-            <span>{tr("field_passport_number")}</span>
+          </FormField>
+          <FormField label={tr("field_passport_number")}>
             <input
               value={form.passport_number}
               onChange={(e) => update("passport_number", e.target.value)}
             />
-          </label>
+          </FormField>
         </div>
       </section>
 
@@ -160,37 +166,30 @@ export function PetForm({ initial, onSubmit, onCancel, submitLabel, loading }: P
         {form.vaccinations.map((v, i) => (
           <div key={v.id ?? i} className="pet-form__block">
             <div className="pet-form__grid">
-              <label className="form-field">
-                <span>{tr("field_vaccine_name")}</span>
+              <FormField label={tr("field_vaccine_name")}>
                 <input
                   value={v.vaccine_name}
                   onChange={(e) => updateVaccination(i, { vaccine_name: e.target.value })}
                 />
-              </label>
-              <label className="form-field">
-                <span>{tr("field_product")}</span>
+              </FormField>
+              <FormField label={tr("field_product")}>
                 <input value={v.product} onChange={(e) => updateVaccination(i, { product: e.target.value })} />
-              </label>
-              <label className="form-field">
-                <span>{tr("field_batch")}</span>
+              </FormField>
+              <FormField label={tr("field_batch")}>
                 <input value={v.batch} onChange={(e) => updateVaccination(i, { batch: e.target.value })} />
-              </label>
-              <label className="form-field">
-                <span>{tr("field_date")}</span>
-                <input
-                  type="date"
+              </FormField>
+              <FormField label={tr("field_date")}>
+                <CustomDatePicker
                   value={v.date}
-                  onChange={(e) => updateVaccination(i, { date: e.target.value })}
+                  onChange={(date) => updateVaccination(i, { date })}
                 />
-              </label>
-              <label className="form-field">
-                <span>{tr("field_dose")}</span>
+              </FormField>
+              <FormField label={tr("field_dose")}>
                 <input value={v.dose} onChange={(e) => updateVaccination(i, { dose: e.target.value })} />
-              </label>
-              <label className="form-field">
-                <span>{tr("field_vet")}</span>
+              </FormField>
+              <FormField label={tr("field_vet")}>
                 <input value={v.vet} onChange={(e) => updateVaccination(i, { vet: e.target.value })} />
-              </label>
+              </FormField>
             </div>
             {form.vaccinations.length > 1 ? (
               <button
@@ -224,38 +223,31 @@ export function PetForm({ initial, onSubmit, onCancel, submitLabel, loading }: P
         {form.treatments.map((t, i) => (
           <div key={t.id ?? i} className="pet-form__block">
             <div className="pet-form__grid">
-              <label className="form-field">
-                <span>{tr("field_type")}</span>
-                <select value={t.type} onChange={(e) => updateTreatment(i, { type: e.target.value })}>
-                  <option value="">—</option>
-                  <option value={tr("treatment_deworming")}>{tr("treatment_deworming")}</option>
-                  <option value={tr("treatment_flea")}>{tr("treatment_flea")}</option>
-                  <option value={tr("treatment_other")}>{tr("treatment_other")}</option>
-                </select>
-              </label>
-              <label className="form-field">
-                <span>{tr("field_product")}</span>
+              <FormField label={tr("field_type")}>
+                <CustomSelect
+                  value={t.type}
+                  onChange={(type) => updateTreatment(i, { type })}
+                  options={treatmentTypeOptions}
+                />
+              </FormField>
+              <FormField label={tr("field_product")}>
                 <input value={t.product} onChange={(e) => updateTreatment(i, { product: e.target.value })} />
-              </label>
-              <label className="form-field">
-                <span>{tr("field_substance")}</span>
+              </FormField>
+              <FormField label={tr("field_substance")}>
                 <input
                   value={t.substance}
                   onChange={(e) => updateTreatment(i, { substance: e.target.value })}
                 />
-              </label>
-              <label className="form-field">
-                <span>{tr("field_dose")}</span>
+              </FormField>
+              <FormField label={tr("field_dose")}>
                 <input value={t.dose} onChange={(e) => updateTreatment(i, { dose: e.target.value })} />
-              </label>
-              <label className="form-field">
-                <span>{tr("field_date")}</span>
-                <input
-                  type="date"
+              </FormField>
+              <FormField label={tr("field_date")}>
+                <CustomDatePicker
                   value={t.date}
-                  onChange={(e) => updateTreatment(i, { date: e.target.value })}
+                  onChange={(date) => updateTreatment(i, { date })}
                 />
-              </label>
+              </FormField>
             </div>
             {form.treatments.length > 1 ? (
               <button
@@ -294,26 +286,18 @@ export function PetForm({ initial, onSubmit, onCancel, submitLabel, loading }: P
         {form.surgeries.map((s, i) => (
           <div key={s.id ?? i} className="pet-form__block">
             <div className="pet-form__grid">
-              <label className="form-field">
-                <span>{tr("field_surgery_name")}</span>
+              <FormField label={tr("field_surgery_name")}>
                 <input value={s.name} onChange={(e) => updateSurgery(i, { name: e.target.value })} />
-              </label>
-              <label className="form-field">
-                <span>{tr("field_date")}</span>
-                <input
-                  type="date"
-                  value={s.date}
-                  onChange={(e) => updateSurgery(i, { date: e.target.value })}
-                />
-              </label>
-              <label className="form-field">
-                <span>{tr("field_vet")}</span>
+              </FormField>
+              <FormField label={tr("field_date")}>
+                <CustomDatePicker value={s.date} onChange={(date) => updateSurgery(i, { date })} />
+              </FormField>
+              <FormField label={tr("field_vet")}>
                 <input value={s.vet} onChange={(e) => updateSurgery(i, { vet: e.target.value })} />
-              </label>
-              <label className="form-field form-field--wide">
-                <span>{tr("field_notes")}</span>
+              </FormField>
+              <FormField label={tr("field_notes")} className="form-field--wide">
                 <textarea value={s.notes} onChange={(e) => updateSurgery(i, { notes: e.target.value })} rows={2} />
-              </label>
+              </FormField>
             </div>
             <button
               type="button"
@@ -335,10 +319,9 @@ export function PetForm({ initial, onSubmit, onCancel, submitLabel, loading }: P
         </button>
       </section>
 
-      <label className="form-field card pet-form__notes">
-        <span>{tr("field_notes")}</span>
+      <FormField label={tr("field_notes")} className="card pet-form__notes">
         <textarea value={form.notes} onChange={(e) => update("notes", e.target.value)} rows={3} />
-      </label>
+      </FormField>
 
       {error ? <p className="form-error">{error}</p> : null}
 
