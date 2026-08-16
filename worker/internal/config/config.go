@@ -1,0 +1,44 @@
+package config
+
+import (
+	"os"
+	"strconv"
+)
+
+type Config struct {
+	InternalAPIBase     string
+	InternalWorkerToken string
+	WorkerID            string
+	JobHeartbeatSecs    int
+	PassportScanDir     string
+	WorkerPort          string
+	OpenAIAPIKey        string
+	OpenAIBaseURL       string
+	OpenAIVisionModel   string
+	VisionProvider      string
+	LogLevel            string
+}
+
+func Load() *Config {
+	heartbeat, _ := strconv.Atoi(getEnv("JOB_HEARTBEAT_SECS", "30"))
+	return &Config{
+		InternalAPIBase:     getEnv("INTERNAL_API_BASE", "http://pitomo_api:8082"),
+		InternalWorkerToken: getEnv("INTERNAL_WORKER_TOKEN", ""),
+		WorkerID:            getEnv("WORKER_ID", ""),
+		JobHeartbeatSecs:    heartbeat,
+		PassportScanDir:     getEnv("PASSPORT_SCAN_DIR", "/data/passport_scans"),
+		WorkerPort:          getEnv("WORKER_PORT", "8090"),
+		OpenAIAPIKey:        getEnv("OPENAI_API_KEY", ""),
+		OpenAIBaseURL:       getEnv("OPENAI_BASE_URL", "https://api.openai.com/v1"),
+		OpenAIVisionModel:   getEnv("OPENAI_VISION_MODEL", "gpt-4o-mini"),
+		VisionProvider:      getEnv("VISION_PROVIDER", "openai"),
+		LogLevel:            getEnv("LOG_LEVEL", "info"),
+	}
+}
+
+func getEnv(key, fallback string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return fallback
+}

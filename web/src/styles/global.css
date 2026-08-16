@@ -1,0 +1,114 @@
+:root {
+  color-scheme: light;
+  --bg: #f7f8fc;
+  --bg-elevated: #ffffff;
+  --text: #1a1f36;
+  --text-muted: #5b6478;
+  --accent: #6c8cff;
+  --accent-soft: rgba(108, 140, 255, 0.12);
+  --border: rgba(26, 31, 54, 0.08);
+  --shadow: 0 24px 60px rgba(26, 31, 54, 0.08);
+  --hero-glow: radial-gradient(circle at 20% 20%, rgba(108, 140, 255, 0.25), transparent 45%),
+    radial-gradient(circle at 80% 0%, rgba(255, 182, 193, 0.18), transparent 40%);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0f1220;
+  --bg-elevated: #171b2d;
+  --text: #eef1ff;
+  --text-muted: #a6aec7;
+  --accent: #8aa4ff;
+  --accent-soft: rgba(138, 164, 255, 0.14);
+  --border: rgba(255, 255, 255, 0.08);
+  --shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+  --hero-glow: radial-gradient(circle at 20% 20%, rgba(138, 164, 255, 0.18), transparent 45%),
+    radial-gradient(circle at 80% 0%, rgba(255, 182, 193, 0.1), transparent 40%);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: Inter, system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  transition: background 0.3s ease, color 0.3s ease;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
+
+.container {
+  width: min(1120px, calc(100% - 2rem));
+  margin: 0 auto;
+}
+
+.section {
+  padding: 5rem 0;
+}
+
+.card {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  box-shadow: var(--shadow);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.9rem 1.4rem;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.btn:hover {
+  transform: translateY(-1px);
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, var(--accent), #9b7bff);
+  color: white;
+  box-shadow: 0 12px 30px rgba(108, 140, 255, 0.35);
+}
+
+.btn-secondary {
+  background: var(--bg-elevated);
+  border-color: var(--border);
+  color: var(--text);
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+.grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.5rem;
+}
+
+@media (max-width: 900px) {
+  .grid-3 {
+    grid-template-columns: 1fr;
+  }
+}

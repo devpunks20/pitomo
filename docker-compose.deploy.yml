@@ -1,0 +1,113 @@
+# Production deploy — image-only (Docker Hub). No app source on server.
+# Env vars are baked into images at build time; only Postgres keeps a host env file.
+#
+#   docker compose -f docker-compose.db.yml up -d
+#   DOCKERHUB_USERNAME=you IMAGE_TAG=latest \
+#     docker compose -f docker-compose.deploy.yml pull
+#   DOCKERHUB_USERNAME=you IMAGE_TAG=latest \
+#     docker compose -f docker-compose.deploy.yml up -d
+
+name: pitomo
+
+services:
+  pitomo-api:
+    image: ${DOCKERHUB_USERNAME}/pitomo-api:${IMAGE_TAG:-latest}
+    container_name: pitomo_api
+    user: "${APP_UID:-1000}:${APP_GID:-1000}"
+    volumes:
+      - ./.docker-volumes/uploads:/data/uploads
+      - ./.docker-volumes/passport_scans:/data/passport_scans
+    restart: always
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 256
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:8082/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 60s
+
+  pitomo-worker:
+    image: ${DOCKERHUB_USERNAME}/pitomo-worker:${IMAGE_TAG:-latest}
+    container_name: pitomo_worker
+    user: "${APP_UID:-1000}:${APP_GID:-1000}"
+    volumes:
+      - ./.docker-volumes/passport_scans:/data/passport_scans:ro
+    depends_on:
+      pitomo-api:
+        condition: service_healthy
+    restart: always
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 1g
+    cpus: 1.0
+    pids_limit: 256
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:8090/health"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  pitomo-web:
+    image: ${DOCKERHUB_USERNAME}/pitomo-web:${IMAGE_TAG:-latest}
+    container_name: pitomo_web
+    restart: always
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETGID
+      - SETUID
+      - NET_BIND_SERVICE
+      - DAC_OVERRIDE
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 128
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  pitomo-nginx:
+    image: ${DOCKERHUB_USERNAME}/pitomo-nginx:${IMAGE_TAG:-latest}
+    container_name: pitomo_nginx
+    expose:
+      - "80"
+      - "8080"
+    depends_on:
+      - pitomo-api
+      - pitomo-web
+    restart: always
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETGID
+      - SETUID
+      - NET_BIND_SERVICE
+      - DAC_OVERRIDE
+    mem_limit: 256m
+    cpus: 0.5
+    pids_limit: 64
+    ulimits:
+      nofile:
+        soft: 4096
+        hard: 4096
+
+networks:
+  default:
+    external: true
+    name: ci_default

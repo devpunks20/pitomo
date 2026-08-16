@@ -1,0 +1,161 @@
+package handlers
+
+import (
+	"encoding/json"
+	"net/http"
+	"strconv"
+
+	"github.com/go-rshok/pitomo/backend/internal/auth"
+	"github.com/go-rshok/pitomo/backend/internal/config"
+	"github.com/go-rshok/pitomo/backend/internal/middleware"
+)
+
+type AuthHandler struct {
+	auth *auth.Service
+	cfg  *config.Config
+}
+
+func NewAuthHandler(authSvc *auth.Service, cfg *config.Config) *AuthHandler {
+	return &AuthHandler{auth: authSvc, cfg: cfg}
+}
+
+func (h *AuthHandler) Start(w http.ResponseWriter, r *http.Request) {
+	resp, err := h.auth.StartLogin(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, resp)
+}
+
+func (h *AuthHandler) Status(w http.ResponseWriter, r *http.Request) {
+	token := r.URL.Query().Get("token")
+	if token == "" {
+		writeError(w, http.StatusBadRequest, "token required")
+		return
+	}
+	resp, err := h.auth.PollLogin(r.Context(), token)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, resp)
+}
+
+type labConfirmRequest struct {
+	Token     string `json:"token"`
+	TgID      int64  `json:"tg_id"`
+	FirstName string `json:"first_name"`
+	LastName  string `json:"last_name"`
+	Username  string `json:"username"`
+}
+
+func (h *AuthHandler) LabConfirm(w http.ResponseWriter, r *http.Request) {
+	if !h.cfg.AuthLabConfirm {
+		writeError(w, http.StatusNotFound, "not found")
+		return
+	}
+	var body labConfirmRequest
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.Token == "" {
+		writeError(w, http.StatusBadRequest, "invalid body")
+		return
+	}
+	if body.FirstName == "" {
+		body.FirstName = "Lab"
+	}
+	if body.TgID == 0 {
+		body.TgID = 9000001
+	}
+	if err := h.auth.LabConfirm(r.Context(), body.Token, body.TgID, body.FirstName, body.LastName, body.Username); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+type refreshRequest struct {
+	RefreshToken string `json:"refresh_token"`
+}
+
+func (h *AuthHandler) Refresh(w http.ResponseWriter, r *http.Request) {
+	var body refreshRequest
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.RefreshToken == "" {
+		writeError(w, http.StatusBadRequest, "refresh_token required")
+		return
+	}
+	pair, err := h.auth.Refresh(r.Context(), body.RefreshToken)
+	if err != nil {
+		writeError(w, http.StatusUnauthorized, "invalid refresh token")
+		return
+	}
+	writeJSON(w, http.StatusOK, pair)
+}
+
+func (h *AuthHandler) Me(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.UserIDFromContext(r.Context())
+	writeJSON(w, http.StatusOK, map[string]any{"user_id": userID})
+}
+
+type telegramUpdate struct {
+	Message *struct {
+		Text string `json:"text"`
+		From *struct {
+			ID        int64  `json:"id"`
+			Username  string `json:"username"`
+			FirstName string `json:"first_name"`
+			LastName  string `json:"last_name"`
+		} `json:"from"`
+	} `json:"message"`
+}
+
+func (h *AuthHandler) Webhook(w http.ResponseWriter, r *http.Request) {
+	secret := r.Header.Get("X-Telegram-Bot-Api-Secret-Token")
+	if h.cfg.TelegramWebhookSecret != "" && secret != h.cfg.TelegramWebhookSecret {
+		writeError(w, http.StatusUnauthorized, "invalid webhook secret")
+		return
+	}
+	var update telegramUpdate
+	if err := json.NewDecoder(r.Body).Decode(&update); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid payload")
+		return
+	}
+	if update.Message == nil || update.Message.From == nil {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+	text := update.Message.Text
+	if len(text) < 7 || text[:6] != "/start" {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+	token := text[7:]
+	if token == "" {
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+	from := update.Message.From
+	err := h.auth.ConfirmFromTelegram(
+		r.Context(),
+		token,
+		strconv.FormatInt(from.ID, 10),
+		from.FirstName,
+		from.LastName,
+		from.Username,
+		"",
+	)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	w.WriteHeader(http.StatusOK)
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func writeError(w http.ResponseWriter, status int, msg string) {
+	writeJSON(w, status, map[string]string{"error": msg})
+}
