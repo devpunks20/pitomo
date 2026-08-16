@@ -149,6 +149,10 @@ func (s *Service) upsertTelegramUser(ctx context.Context, tgID, firstName, lastN
 	return &u, nil
 }
 
+func (s *Service) GetUserByID(ctx context.Context, id int64) (*models.User, error) {
+	return s.getUserByID(ctx, id)
+}
+
 func (s *Service) getUserByID(ctx context.Context, id int64) (*models.User, error) {
 	var u models.User
 	err := s.pool.QueryRow(ctx, `
