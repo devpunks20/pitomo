@@ -1,0 +1,494 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+    inputs:
+      force_all:
+        description: Rebuild and deploy all app images
+        type: boolean
+        default: false
+
+concurrency:
+  group: deploy-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+
+jobs:
+  changes:
+    name: detect changes
+    runs-on: ubuntu-latest
+    outputs:
+      api: ${{ steps.resolve.outputs.api }}
+      worker: ${{ steps.resolve.outputs.worker }}
+      web: ${{ steps.resolve.outputs.web }}
+      nginx: ${{ steps.resolve.outputs.nginx }}
+      any: ${{ steps.resolve.outputs.any }}
+      services: ${{ steps.resolve.outputs.services }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            api:
+              - 'backend/**'
+            worker:
+              - 'worker/**'
+            web:
+              - 'web/**'
+            nginx:
+              - 'nginx-app/**'
+            deploy_meta:
+              - 'docker-compose.deploy.yml'
+              - 'docker-compose.db.yml'
+              - '.github/workflows/deploy.yml'
+
+      - name: Resolve build matrix
+        id: resolve
+        env:
+          FORCE_ALL: ${{ github.event_name == 'workflow_dispatch' && inputs.force_all }}
+          FILTER_API: ${{ steps.filter.outputs.api }}
+          FILTER_WORKER: ${{ steps.filter.outputs.worker }}
+          FILTER_WEB: ${{ steps.filter.outputs.web }}
+          FILTER_NGINX: ${{ steps.filter.outputs.nginx }}
+          FILTER_META: ${{ steps.filter.outputs.deploy_meta }}
+        run: |
+          set -euo pipefail
+          force=false
+          if [ "${FORCE_ALL}" = "true" ] || [ "${FILTER_META}" = "true" ]; then
+            force=true
+          fi
+
+          api=false
+          worker=false
+          web=false
+          nginx=false
+
+          if [ "$force" = true ]; then
+            api=true
+            worker=true
+            web=true
+            nginx=true
+          else
+            [ "${FILTER_API}" = "true" ] && api=true
+            [ "${FILTER_WORKER}" = "true" ] && worker=true
+            [ "${FILTER_WEB}" = "true" ] && web=true
+            if [ "$api" = true ] || [ "$worker" = true ] || [ "$web" = true ] || [ "${FILTER_NGINX}" = "true" ]; then
+              nginx=true
+            fi
+          fi
+
+          services=()
+          [ "$api" = true ] && services+=(pitomo-api)
+          [ "$worker" = true ] && services+=(pitomo-worker)
+          [ "$web" = true ] && services+=(pitomo-web)
+          [ "$nginx" = true ] && services+=(pitomo-nginx)
+
+          any=false
+          if [ "${#services[@]}" -gt 0 ]; then
+            any=true
+          fi
+
+          {
+            echo "api=${api}"
+            echo "worker=${worker}"
+            echo "web=${web}"
+            echo "nginx=${nginx}"
+            echo "any=${any}"
+            echo "services=${services[*]}"
+          } >> "$GITHUB_OUTPUT"
+
+          echo "Build plan: api=${api} worker=${worker} web=${web} nginx=${nginx}"
+          echo "Deploy services: ${services[*]:-none}"
+
+  build-api:
+    name: build api
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
+    runs-on: ubuntu-latest
+    env:
+      IMAGE_TAG: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: true
+      - name: Write env
+        env:
+          ENV_API: ${{ secrets.ENV_API }}
+        run: |
+          mkdir -p .envs
+          printf '%s\n' "$ENV_API" > .envs/.env.api
+      - uses: docker/setup-buildx-action@v4
+      - name: Login to Docker Hub (retry)
+        env:
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          sleep $((RANDOM % 15))
+          for i in 1 2 3 4 5 6; do
+            if printf '%s\n' "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin; then
+              exit 0
+            fi
+            echo "docker login failed (attempt $i), backing off..."
+            sleep $((i * 8))
+          done
+          echo "docker login failed after retries"
+          exit 1
+      - name: Build and push
+        run: |
+          set -euo pipefail
+          for i in 1 2 3 4; do
+            if docker buildx build --push \
+              --tag "${DOCKERHUB_USERNAME}/pitomo-api:${IMAGE_TAG}" \
+              --tag "${DOCKERHUB_USERNAME}/pitomo-api:latest" \
+              --file backend/Dockerfile \
+              --build-context api_env=.envs \
+              .; then
+              exit 0
+            fi
+            echo "build/push failed (attempt $i), retrying..."
+            sleep $((i * 10))
+          done
+          exit 1
+
+  build-worker:
+    name: build worker
+    needs: changes
+    if: needs.changes.outputs.worker == 'true'
+    runs-on: ubuntu-latest
+    env:
+      IMAGE_TAG: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: true
+      - name: Write env
+        env:
+          ENV_WORKER: ${{ secrets.ENV_WORKER }}
+        run: |
+          mkdir -p .envs
+          printf '%s\n' "$ENV_WORKER" > .envs/.env.worker
+      - uses: docker/setup-buildx-action@v4
+      - name: Login to Docker Hub (retry)
+        env:
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          sleep $((RANDOM % 15))
+          for i in 1 2 3 4 5 6; do
+            if printf '%s\n' "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin; then
+              exit 0
+            fi
+            echo "docker login failed (attempt $i), backing off..."
+            sleep $((i * 8))
+          done
+          echo "docker login failed after retries"
+          exit 1
+      - name: Build and push
+        run: |
+          set -euo pipefail
+          for i in 1 2 3 4; do
+            if docker buildx build --push \
+              --tag "${DOCKERHUB_USERNAME}/pitomo-worker:${IMAGE_TAG}" \
+              --tag "${DOCKERHUB_USERNAME}/pitomo-worker:latest" \
+              --file worker/Dockerfile \
+              --build-context worker_env=.envs \
+              worker; then
+              exit 0
+            fi
+            echo "build/push failed (attempt $i), retrying..."
+            sleep $((i * 10))
+          done
+          exit 1
+
+  build-web:
+    name: build web
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    env:
+      IMAGE_TAG: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: true
+      - name: Write env
+        env:
+          ENV_FRONT: ${{ secrets.ENV_FRONT }}
+        run: |
+          mkdir -p .envs
+          printf '%s\n' "$ENV_FRONT" > .envs/.env.front
+      - uses: docker/setup-buildx-action@v4
+      - name: Login to Docker Hub (retry)
+        env:
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          sleep $((RANDOM % 15))
+          for i in 1 2 3 4 5 6; do
+            if printf '%s\n' "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin; then
+              exit 0
+            fi
+            echo "docker login failed (attempt $i), backing off..."
+            sleep $((i * 8))
+          done
+          echo "docker login failed after retries"
+          exit 1
+      - name: Build and push
+        run: |
+          set -euo pipefail
+          for i in 1 2 3 4; do
+            if docker buildx build --push \
+              --tag "${DOCKERHUB_USERNAME}/pitomo-web:${IMAGE_TAG}" \
+              --tag "${DOCKERHUB_USERNAME}/pitomo-web:latest" \
+              --file web/Dockerfile \
+              --build-context front_env=.envs \
+              web; then
+              exit 0
+            fi
+            echo "build/push failed (attempt $i), retrying..."
+            sleep $((i * 10))
+          done
+          exit 1
+
+  build-nginx:
+    name: build nginx
+    needs: changes
+    if: needs.changes.outputs.nginx == 'true'
+    runs-on: ubuntu-latest
+    env:
+      IMAGE_TAG: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: true
+      - name: Write env
+        env:
+          ENV_WEB: ${{ secrets.ENV_WEB }}
+        run: |
+          mkdir -p .envs
+          printf '%s\n' "$ENV_WEB" > .envs/.env.web
+      - uses: docker/setup-buildx-action@v4
+      - name: Login to Docker Hub (retry)
+        env:
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          sleep $((RANDOM % 15))
+          for i in 1 2 3 4 5 6; do
+            if printf '%s\n' "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin; then
+              exit 0
+            fi
+            echo "docker login failed (attempt $i), backing off..."
+            sleep $((i * 8))
+          done
+          echo "docker login failed after retries"
+          exit 1
+      - name: Build and push
+        run: |
+          set -euo pipefail
+          mapfile -t NGINX_BUILD_ARGS < <(nginx-app/build-args-from-env.sh .envs/.env.web)
+          for i in 1 2 3 4; do
+            if docker buildx build --push \
+              --tag "${DOCKERHUB_USERNAME}/pitomo-nginx:${IMAGE_TAG}" \
+              --tag "${DOCKERHUB_USERNAME}/pitomo-nginx:latest" \
+              --file nginx-app/Dockerfile \
+              "${NGINX_BUILD_ARGS[@]}" \
+              .; then
+              exit 0
+            fi
+            echo "build/push failed (attempt $i), retrying..."
+            sleep $((i * 10))
+          done
+          exit 1
+
+  deploy:
+    name: deploy
+    needs: [changes, build-api, build-worker, build-web, build-nginx]
+    if: |
+      always() &&
+      needs.changes.result == 'success' &&
+      needs.changes.outputs.any == 'true' &&
+      (needs.build-api.result == 'success' || needs.build-api.result == 'skipped') &&
+      (needs.build-worker.result == 'success' || needs.build-worker.result == 'skipped') &&
+      (needs.build-web.result == 'success' || needs.build-web.result == 'skipped') &&
+      (needs.build-nginx.result == 'success' || needs.build-nginx.result == 'skipped')
+    runs-on: ubuntu-latest
+    env:
+      DEPLOY_TAG: latest
+      PITOMO_BASE_URL: ${{ secrets.PITOMO_BASE_URL }}
+      DEPLOY_SERVICES: ${{ needs.changes.outputs.services }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Prepare SSH key
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "${{ secrets.SSH_HOST }}" >> ~/.ssh/known_hosts 2>/dev/null || true
+
+      - name: Copy compose files to server
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          ENV_DB: ${{ secrets.ENV_DB }}
+        run: |
+          set -euo pipefail
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=accept-new \
+            "${SSH_USER}@${SSH_HOST}" "mkdir -p '${DEPLOY_PATH}/.envs' \
+              '${DEPLOY_PATH}/.docker-volumes/uploads' \
+              '${DEPLOY_PATH}/.docker-volumes/passport_scans' \
+              '${DEPLOY_PATH}/.docker-volumes/postgres_data' && \
+              chown -R 1000:1000 \
+                '${DEPLOY_PATH}/.docker-volumes/uploads' \
+                '${DEPLOY_PATH}/.docker-volumes/passport_scans'"
+          scp -i ~/.ssh/deploy_key -o StrictHostKeyChecking=accept-new \
+            docker-compose.deploy.yml docker-compose.db.yml \
+            "${SSH_USER}@${SSH_HOST}:${DEPLOY_PATH}/"
+          if [ -n "${ENV_DB}" ]; then
+            if ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=accept-new \
+              "${SSH_USER}@${SSH_HOST}" \
+              "docker inspect -f '{{.State.Running}}' pitomo_db 2>/dev/null | grep -qx true"; then
+              echo "pitomo_db already running — leave .env_db unchanged"
+            else
+              printf '%s\n' "${ENV_DB}" | \
+                ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=accept-new \
+                  "${SSH_USER}@${SSH_HOST}" "cat > '${DEPLOY_PATH}/.envs/.env_db'"
+            fi
+          fi
+
+      - name: Deploy changed services on server
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC2029
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=accept-new \
+            "${SSH_USER}@${SSH_HOST}" \
+            "set -euo pipefail
+             cd '${DEPLOY_PATH}'
+             export DOCKERHUB_USERNAME='${DOCKERHUB_USERNAME}' IMAGE_TAG='${DEPLOY_TAG}'
+             COMPOSE=(docker compose -f docker-compose.deploy.yml)
+
+             if docker inspect -f '{{.State.Running}}' pitomo_db 2>/dev/null | grep -qx true; then
+               echo 'pitomo_db already running — skip db compose'
+             else
+               echo 'pitomo_db not running — starting once'
+               docker compose -f docker-compose.db.yml up -d
+             fi
+
+             if [ -n '${DEPLOY_SERVICES}' ]; then
+               \"\${COMPOSE[@]}\" pull ${DEPLOY_SERVICES}
+             fi
+
+             has() { echo '${DEPLOY_SERVICES}' | grep -qw \"\$1\"; }
+             replace() {
+               local service=\"\$1\" container=\"\$2\"
+               docker rm -f \"\$container\" >/dev/null 2>&1 || true
+               \"\${COMPOSE[@]}\" up -d --no-deps --force-recreate \"\$service\"
+             }
+
+             if has pitomo-api; then
+               replace pitomo-api pitomo_api
+               for i in \$(seq 1 40); do
+                 status=\$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}unhealthy{{end}}' pitomo_api 2>/dev/null || echo missing)
+                 echo \"api health: \$status (\$i)\"
+                 [ \"\$status\" = healthy ] && break
+                 sleep 3
+               done
+               status=\$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}unhealthy{{end}}' pitomo_api 2>/dev/null || echo missing)
+               if [ \"\$status\" != healthy ]; then
+                 echo 'API failed to become healthy; recent logs:'
+                 docker logs --tail 120 pitomo_api || true
+                 exit 1
+               fi
+             fi
+
+             if has pitomo-worker; then
+               replace pitomo-worker pitomo_worker
+             fi
+             if has pitomo-web; then
+               replace pitomo-web pitomo_web
+             fi
+             if has pitomo-nginx; then
+               replace pitomo-nginx pitomo_nginx
+             fi
+
+             docker image prune -f"
+
+      - name: Smoke health check (on server)
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC2029
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=accept-new \
+            "${SSH_USER}@${SSH_HOST}" \
+            "set -euo pipefail
+             echo '=== backend /health ==='
+             docker exec pitomo_api curl -sf http://127.0.0.1:8082/health
+             echo
+             if docker inspect -f '{{.State.Running}}' pitomo_nginx 2>/dev/null | grep -qx true; then
+               echo '=== nginx /api/health (via docker network) ==='
+               for i in 1 2 3 4 5 6 7 8 9 10; do
+                 st=\$(docker inspect -f '{{.State.Status}}' pitomo_nginx 2>/dev/null || echo missing)
+                 if [[ \"\$st\" == \"running\" ]] && docker exec pitomo_api getent hosts pitomo_nginx >/dev/null 2>&1; then
+                   break
+                 fi
+                 echo \"waiting for nginx DNS (status=\$st) try \$i\"
+                 sleep 2
+               done
+               if ! docker exec pitomo_api curl -sf http://pitomo_nginx/api/health; then
+                 echo 'short-name failed; trying ci_default FQDN + nginx logs'
+                 docker logs pitomo_nginx --tail 40 2>&1 || true
+                 docker exec pitomo_api curl -sf http://pitomo_nginx.ci_default/api/health
+               fi
+               echo
+             fi
+             echo 'smoke ok'"
+
+      - name: Optional public URL smoke (non-blocking)
+        if: env.PITOMO_BASE_URL != ''
+        continue-on-error: true
+        run: |
+          chmod +x scripts/smoke-health.sh
+          sleep 20
+          PITOMO_BASE_URL="${PITOMO_BASE_URL}" ./scripts/smoke-health.sh || echo "public smoke failed (edge TLS/SNI?) — ignored"
