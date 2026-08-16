@@ -448,6 +448,17 @@ jobs:
                replace pitomo-web pitomo_web
              fi
              if has pitomo-nginx; then
+               # nginx resolves pitomo_web at start — ensure frontend is up first
+               if ! docker inspect -f '{{.State.Running}}' pitomo_web 2>/dev/null | grep -qx true; then
+                 echo 'pitomo_web not running — starting before nginx'
+                 \"\${COMPOSE[@]}\" up -d pitomo-web
+                 for i in \$(seq 1 20); do
+                   st=\$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' pitomo_web 2>/dev/null || echo missing)
+                   echo \"web: \$st (\$i)\"
+                   [ \"\$st\" = healthy ] || [ \"\$st\" = running ] && break
+                   sleep 2
+                 done
+               fi
                replace pitomo-nginx pitomo_nginx
              fi
 
@@ -477,9 +488,9 @@ jobs:
                  sleep 2
                done
                if ! docker exec pitomo_api curl -sf http://pitomo_nginx/api/health; then
-                 echo 'short-name failed; trying ci_default FQDN + nginx logs'
+                 echo 'short-name failed; trying shared-web FQDN + nginx logs'
                  docker logs pitomo_nginx --tail 40 2>&1 || true
-                 docker exec pitomo_api curl -sf http://pitomo_nginx.ci_default/api/health
+                 docker exec pitomo_api curl -sf http://pitomo_nginx.shared-web/api/health
                fi
                echo
              fi
