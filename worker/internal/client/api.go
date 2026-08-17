@@ -83,6 +83,45 @@ type CompletePayload struct {
 	Pages        []map[string]interface{} `json:"pages"`
 }
 
+type OCRSettingsResponse struct {
+	ActiveProvider string `json:"active_provider"`
+	OpenAI         struct {
+		Enabled bool   `json:"enabled"`
+		APIKey  string `json:"api_key"`
+		Model   string `json:"model"`
+	} `json:"openai"`
+	Ollama struct {
+		Enabled bool   `json:"enabled"`
+		BaseURL string `json:"base_url"`
+		Model   string `json:"model"`
+	} `json:"ollama"`
+	PaddleOCR struct {
+		Enabled bool `json:"enabled"`
+	} `json:"paddleocr"`
+}
+
+func (c *Client) GetOCRSettings() (*OCRSettingsResponse, error) {
+	req, err := http.NewRequest(http.MethodGet, c.baseURL+"/internal/settings/ocr", nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("X-Internal-Token", c.token)
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		b, _ := io.ReadAll(resp.Body)
+		return nil, fmt.Errorf("ocr settings status %d: %s", resp.StatusCode, string(b))
+	}
+	var settings OCRSettingsResponse
+	if err := json.NewDecoder(resp.Body).Decode(&settings); err != nil {
+		return nil, err
+	}
+	return &settings, nil
+}
+
 func (c *Client) Complete(scanID, workerID string, payload CompletePayload) error {
 	payload.WorkerID = workerID
 	body, _ := json.Marshal(payload)

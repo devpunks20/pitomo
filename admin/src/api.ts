@@ -4,6 +4,7 @@ import type {
   AdminUser,
   ListResponse,
   MetaResponse,
+  OCRSettings,
   ScansBreakdown,
   StatsOverview,
   StatsTimeseries,
@@ -234,4 +235,15 @@ export async function getScansBreakdown(
   params: Record<string, string> = {},
 ): Promise<ScansBreakdown> {
   return adminJSON<ScansBreakdown>(`/admin/api/stats/scans/breakdown${qs(withTz(params))}`);
+}
+
+export async function getOCRSettings(): Promise<OCRSettings> {
+  return adminJSON<OCRSettings>("/admin/api/settings/ocr");
+}
+
+export async function putOCRSettings(data: OCRSettings): Promise<OCRSettings> {
+  return adminJSON<OCRSettings>("/admin/api/settings/ocr", {
+    method: "PUT",
+    body: JSON.stringify(data),
+  });
 }

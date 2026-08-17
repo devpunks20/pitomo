@@ -3,6 +3,8 @@ package config
 import (
 	"os"
 	"strconv"
+
+	"github.com/go-rshok/pitomo/worker/internal/ocr"
 )
 
 type Config struct {
@@ -15,6 +17,8 @@ type Config struct {
 	OpenAIAPIKey        string
 	OpenAIBaseURL       string
 	OpenAIVisionModel   string
+	OllamaBaseURL       string
+	OllamaModel         string
 	VisionProvider      string
 	LogLevel            string
 }
@@ -31,8 +35,22 @@ func Load() *Config {
 		OpenAIAPIKey:        getEnv("OPENAI_API_KEY", ""),
 		OpenAIBaseURL:       getEnv("OPENAI_BASE_URL", "https://api.openai.com/v1"),
 		OpenAIVisionModel:   getEnv("OPENAI_VISION_MODEL", "gpt-4o-mini"),
+		OllamaBaseURL:       getEnv("OLLAMA_BASE_URL", "http://localhost:11434"),
+		OllamaModel:         getEnv("OLLAMA_MODEL", "qwen2.5vl:3b"),
 		VisionProvider:      getEnv("VISION_PROVIDER", "openai"),
 		LogLevel:            getEnv("LOG_LEVEL", "info"),
+	}
+}
+
+// OCRProviderConfig returns env-based OCR settings used when the internal API is unavailable.
+func (c *Config) OCRProviderConfig() ocr.ProviderConfig {
+	return ocr.ProviderConfig{
+		ActiveProvider: c.VisionProvider,
+		OpenAIAPIKey:   c.OpenAIAPIKey,
+		OpenAIBaseURL:  c.OpenAIBaseURL,
+		OpenAIModel:    c.OpenAIVisionModel,
+		OllamaBaseURL:  c.OllamaBaseURL,
+		OllamaModel:    c.OllamaModel,
 	}
 }
 

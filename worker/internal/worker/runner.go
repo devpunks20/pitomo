@@ -14,7 +14,7 @@ import (
 type Runner struct {
 	cfg      *config.Config
 	api      *client.Client
-	vision   *ocr.VisionExtractor
+	extractor *ocr.Extractor
 	workerID string
 }
 
@@ -24,11 +24,31 @@ func NewRunner(cfg *config.Config) *Runner {
 		hostname, _ := os.Hostname()
 		workerID = hostname
 	}
+	api := client.New(cfg.InternalAPIBase, cfg.InternalWorkerToken)
 	return &Runner{
 		cfg:      cfg,
-		api:      client.New(cfg.InternalAPIBase, cfg.InternalWorkerToken),
-		vision:   ocr.NewVisionExtractor(cfg),
+		api:      api,
+		extractor: ocr.NewExtractor(func() ocr.ProviderConfig {
+			return resolveOCRConfig(cfg, api)
+		}),
 		workerID: workerID,
+	}
+}
+
+func resolveOCRConfig(cfg *config.Config, api *client.Client) ocr.ProviderConfig {
+	fallback := cfg.OCRProviderConfig()
+	settings, err := api.GetOCRSettings()
+	if err != nil {
+		log.Printf("ocr settings from API unavailable, using env fallback: %v", err)
+		return fallback
+	}
+	return ocr.ProviderConfig{
+		ActiveProvider: settings.ActiveProvider,
+		OpenAIAPIKey:   settings.OpenAI.APIKey,
+		OpenAIBaseURL:  cfg.OpenAIBaseURL,
+		OpenAIModel:    settings.OpenAI.Model,
+		OllamaBaseURL:  settings.Ollama.BaseURL,
+		OllamaModel:    settings.Ollama.Model,
 	}
 }
 
@@ -76,7 +96,7 @@ func (r *Runner) processOne() {
 		}
 	}()
 
-	result, err := r.vision.ExtractPassport(imagePath)
+	result, err := r.extractor.ExtractPassport(imagePath)
 	close(done)
 	heartbeat.Stop()
 

@@ -15,11 +15,13 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/go-rshok/pitomo/backend/internal/auth"
+	"github.com/go-rshok/pitomo/backend/internal/settings"
 )
 
 type Handler struct {
 	pool      *pgxpool.Pool
 	auth      *auth.Service
+	settings  *settings.Store
 	resources []ResourceDef
 	byName    map[string]*ResourceDef
 	uploadDir string
@@ -35,6 +37,7 @@ func NewHandler(pool *pgxpool.Pool, authSvc *auth.Service, uploadDir, scanDir st
 	return &Handler{
 		pool:      pool,
 		auth:      authSvc,
+		settings:  settings.NewStore(pool),
 		resources: resources,
 		byName:    byName,
 		uploadDir: uploadDir,

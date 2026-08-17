@@ -16,6 +16,7 @@ import {
   Hash,
   LayoutDashboard,
   Search,
+  Sparkles,
 } from "lucide-react";
 import type { ResourceMeta } from "../types";
 import { useI18n } from "../i18n";
@@ -80,6 +81,7 @@ function GroupIcon({ group }: { group: CommandItem["group"] }) {
 function NavGlyph({ to }: { to: string }) {
   const cls = "w-4 h-4 shrink-0 text-[var(--color-muted)]";
   if (to === "/analytics") return <BarChart3 className={cls} aria-hidden />;
+  if (to === "/settings/ai") return <Sparkles className={cls} aria-hidden />;
   if (to === "/") return <LayoutDashboard className={cls} aria-hidden />;
   return <Database className={cls} aria-hidden />;
 }
@@ -170,6 +172,14 @@ export function CommandPalette({ open, onOpenChange, resources }: CommandPalette
         hint: "/analytics",
         group: "nav",
         keywords: "analytics метрики",
+      },
+      {
+        id: "nav-ai-settings",
+        to: "/settings/ai",
+        label: t("nav.ai_settings"),
+        hint: "/settings/ai",
+        group: "nav",
+        keywords: "ai ocr ии настройки openai ollama paddleocr",
       },
     ];
 

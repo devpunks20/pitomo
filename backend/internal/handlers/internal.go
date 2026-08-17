@@ -13,15 +13,26 @@ import (
 	"github.com/go-rshok/pitomo/backend/internal/apperrors"
 	"github.com/go-rshok/pitomo/backend/internal/config"
 	"github.com/go-rshok/pitomo/backend/internal/models"
+	"github.com/go-rshok/pitomo/backend/internal/settings"
 )
 
 type InternalHandler struct {
-	pool *pgxpool.Pool
-	cfg  *config.Config
+	pool     *pgxpool.Pool
+	cfg      *config.Config
+	settings *settings.Store
 }
 
 func NewInternalHandler(pool *pgxpool.Pool, cfg *config.Config) *InternalHandler {
-	return &InternalHandler{pool: pool, cfg: cfg}
+	return &InternalHandler{pool: pool, cfg: cfg, settings: settings.NewStore(pool)}
+}
+
+func (h *InternalHandler) GetOCRSettings(w http.ResponseWriter, r *http.Request) {
+	cfg, err := h.settings.GetOCR(r.Context())
+	if err != nil {
+		writeInternalError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, cfg)
 }
 
 type claimRequest struct {

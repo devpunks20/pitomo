@@ -87,3 +87,28 @@ export class ApiError extends Error {
 }
 
 export type ThemePreference = "light" | "dark" | "system";
+
+export type OCRProvider = "openai" | "ollama" | "paddleocr";
+
+export interface OpenAIOCRConfig {
+  enabled: boolean;
+  api_key: string;
+  model: string;
+}
+
+export interface OllamaOCRConfig {
+  enabled: boolean;
+  base_url: string;
+  model: string;
+}
+
+export interface PaddleOCRConfig {
+  enabled: boolean;
+}
+
+export interface OCRSettings {
+  active_provider: OCRProvider;
+  openai: OpenAIOCRConfig;
+  ollama: OllamaOCRConfig;
+  paddleocr: PaddleOCRConfig;
+}

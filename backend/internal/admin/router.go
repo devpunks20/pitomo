@@ -19,6 +19,9 @@ func Mount(r chi.Router, authSvc *auth.Service, h *Handler) {
 		ar.Get("/stats/timeseries", h.statsTimeseriesHandler)
 		ar.Get("/stats/scans/breakdown", h.scansBreakdownHandler)
 
+		ar.Get("/settings/ocr", h.getOCRSettingsHandler)
+		ar.Put("/settings/ocr", h.putOCRSettingsHandler)
+
 		ar.Post("/{resource}/bulk-delete", h.bulkDeleteHandler)
 		ar.Get("/{resource}/export", h.exportHandler)
 		ar.Get("/{resource}", h.listHandler)

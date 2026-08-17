@@ -4,6 +4,7 @@ import { NavLink, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
   BarChart3,
+  Sparkles,
   Database,
   ChevronsLeft,
   ChevronsRight,
@@ -108,6 +109,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }[] = [
     { to: "/", label: t("nav.dashboard"), Icon: LayoutDashboard, end: true },
     { to: "/analytics", label: t("nav.analytics"), Icon: BarChart3 },
+    { to: "/settings/ai", label: t("nav.ai_settings"), Icon: Sparkles },
   ];
 
   const langToggle = (

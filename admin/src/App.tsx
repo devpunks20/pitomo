@@ -7,6 +7,7 @@ import { Loader } from "./components/ui/Loader";
 
 const HomePage = lazy(() => import("./pages/HomePage"));
 const AnalyticsPage = lazy(() => import("./pages/AnalyticsPage"));
+const AiSettingsPage = lazy(() => import("./pages/AiSettingsPage"));
 const ResourceListPage = lazy(() => import("./pages/ResourceListPage"));
 const RecordPage = lazy(() => import("./pages/RecordPage"));
 
@@ -23,6 +24,7 @@ export default function App() {
                 <Routes>
                   <Route path="/" element={<HomePage />} />
                   <Route path="/analytics" element={<AnalyticsPage />} />
+                  <Route path="/settings/ai" element={<AiSettingsPage />} />
                   <Route path="/r/:resource" element={<ResourceListPage />} />
                   <Route path="/r/:resource/new" element={<RecordPage />} />
                   <Route path="/r/:resource/:id" element={<RecordPage />} />

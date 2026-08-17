@@ -96,6 +96,7 @@ func main() {
 		ir.Post("/scans/{id}/complete", internalH.CompleteScan)
 		ir.Post("/scans/{id}/fail", internalH.FailScan)
 		ir.Post("/scans", internalH.CreateScanStub)
+		ir.Get("/settings/ocr", internalH.GetOCRSettings)
 	})
 
 	r.Group(func(pr chi.Router) {
