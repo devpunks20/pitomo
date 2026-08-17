@@ -156,10 +156,10 @@ func (s *Service) UpdateProfile(ctx context.Context, userID int64, in UpdateProf
 			locale = $6,
 			updated_at = NOW()
 		WHERE id = $1
-		RETURNING id, tg_id, username, first_name, last_name, photo_url, email, birth_date, locale, created_at, updated_at
+		RETURNING id, tg_id, username, first_name, last_name, photo_url, email, birth_date, locale, is_admin, created_at, updated_at
 	`, userID, in.FirstName, in.LastName, in.Email, in.BirthDate, locale).Scan(
 		&u.ID, &u.TgID, &u.Username, &u.FirstName, &u.LastName, &u.PhotoURL,
-		&u.Email, &u.BirthDate, &u.Locale, &u.CreatedAt, &u.UpdatedAt,
+		&u.Email, &u.BirthDate, &u.Locale, &u.IsAdmin, &u.CreatedAt, &u.UpdatedAt,
 	)
 	if err != nil {
 		return nil, err
@@ -178,10 +178,10 @@ func (s *Service) upsertTelegramUser(ctx context.Context, tgID, firstName, lastN
 			last_name = EXCLUDED.last_name,
 			photo_url = CASE WHEN EXCLUDED.photo_url <> '' THEN EXCLUDED.photo_url ELSE users.photo_url END,
 			updated_at = NOW()
-		RETURNING id, tg_id, username, first_name, last_name, photo_url, email, birth_date, locale, created_at, updated_at
+		RETURNING id, tg_id, username, first_name, last_name, photo_url, email, birth_date, locale, is_admin, created_at, updated_at
 	`, tgID, username, firstName, lastName, photoURL).Scan(
 		&u.ID, &u.TgID, &u.Username, &u.FirstName, &u.LastName, &u.PhotoURL,
-		&u.Email, &u.BirthDate, &u.Locale, &u.CreatedAt, &u.UpdatedAt,
+		&u.Email, &u.BirthDate, &u.Locale, &u.IsAdmin, &u.CreatedAt, &u.UpdatedAt,
 	)
 	if err != nil {
 		return nil, err
@@ -199,11 +199,11 @@ func (s *Service) GetUserByID(ctx context.Context, id int64) (*models.User, erro
 func (s *Service) getUserByID(ctx context.Context, id int64) (*models.User, error) {
 	var u models.User
 	err := s.pool.QueryRow(ctx, `
-		SELECT id, tg_id, username, first_name, last_name, photo_url, email, birth_date, locale, created_at, updated_at
+		SELECT id, tg_id, username, first_name, last_name, photo_url, email, birth_date, locale, is_admin, created_at, updated_at
 		FROM users WHERE id = $1
 	`, id).Scan(
 		&u.ID, &u.TgID, &u.Username, &u.FirstName, &u.LastName, &u.PhotoURL,
-		&u.Email, &u.BirthDate, &u.Locale, &u.CreatedAt, &u.UpdatedAt,
+		&u.Email, &u.BirthDate, &u.Locale, &u.IsAdmin, &u.CreatedAt, &u.UpdatedAt,
 	)
 	if err != nil {
 		return nil, err

@@ -94,6 +94,33 @@ services:
       timeout: 5s
       retries: 3
 
+  pitomo-admin:
+    build:
+      context: ./admin
+      dockerfile: Dockerfile
+      additional_contexts:
+        admin_env: ./.envs
+    container_name: pitomo_admin
+    restart: always
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETGID
+      - SETUID
+      - NET_BIND_SERVICE
+      - DAC_OVERRIDE
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 128
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
   pitomo-nginx:
     build:
       context: .
@@ -110,6 +137,7 @@ services:
     depends_on:
       - pitomo-api
       - pitomo-web
+      - pitomo-admin
     restart: always
     security_opt:
       - no-new-privileges:true

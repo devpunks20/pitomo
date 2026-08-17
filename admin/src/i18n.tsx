@@ -1,0 +1,356 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+
+export type Locale = "ru" | "en";
+
+type Dict = Record<string, string>;
+
+const ru: Dict = {
+  "nav.dashboard": "Дашборд",
+  "nav.analytics": "Аналитика",
+  "nav.records": "Записи",
+  "nav.collapse": "Свернуть",
+  "nav.expand": "Развернуть",
+  "auth.title": "Вход в Pitomo Admin",
+  "auth.hint": "Войдите через Telegram-бота @{bot}",
+  "auth.button": "Войти через Telegram",
+  "auth.waiting": "Ожидаем подтверждение…",
+  "auth.qr_hint": "Отсканируйте QR или откройте бота",
+  "auth.open_bot": "Открыть @{bot}",
+  "auth.cancel": "Отмена",
+  "auth.expired": "Сессия входа истекла. Попробуйте снова.",
+  "auth.lab": "Lab confirm",
+  "auth.denied": "Нет прав оператора",
+  "auth.denied_body":
+    "Ваш аккаунт авторизован, но флаг is_admin не установлен. Обратитесь к администратору.",
+  "auth.logout": "Выйти",
+  "auth.back_product": "В продукт",
+  "auth.theme_light": "Светлая тема",
+  "auth.theme_dark": "Тёмная тема",
+  "list.create": "Создать",
+  "list.columns": "Колонки",
+  "list.empty": "Нет записей",
+  "list.total": "Всего: {n} · Стр. {page} / {pages}",
+  "list.open": "Открыть",
+  "list.selected": "Выбрано: {n}",
+  "list.bulk_delete": "Удалить выбранные",
+  "list.bulk_deleting": "Удаление…",
+  "list.unknown": "Неизвестный ресурс: {resource}",
+  "list.back_home": "← На главную",
+  "list.page_size": "На стр.",
+  "list.copy_id": "Копировать ID",
+  "list.empty_hint": "Измените фильтры или поисковый запрос.",
+  "list.select_all_page": "Выбрать все на странице",
+  "list.clear_selection": "Снять выбор",
+  "list.export_csv": "CSV",
+  "list.export_xlsx": "Excel",
+  "list.exporting": "Экспорт…",
+  "list.export_ok": "Файл скачан ({format})",
+  "filters.hide": "Скрыть фильтры",
+  "filters.show": "Фильтры",
+  "filters.reset": "Сбросить",
+  "filters.search": "Поиск…",
+  "filters.all": "Все",
+  "filters.yes": "Да",
+  "filters.no": "Нет",
+  "record.save": "Сохранить",
+  "record.delete": "Удалить",
+  "record.created": "Запись создана",
+  "record.updated": "Запись обновлена",
+  "record.deleted": "Запись удалена",
+  "record.create_title": "Создание",
+  "record.edit_title": "Запись #{id}",
+  "record.copied": "Скопировано",
+  "record.related": "Связи",
+  "record.link_user": "Пользователь",
+  "record.link_pet": "Питомец",
+  "record.link_scan": "Сканирование",
+  "confirm.delete_title": "Удалить запись?",
+  "confirm.delete_body": "Это действие необратимо. Запись будет удалена навсегда.",
+  "confirm.bulk_title": "Удалить записи?",
+  "confirm.bulk_body": "Вы собираетесь удалить {n} записей. Это действие необратимо.",
+  "common.confirm": "Подтвердить",
+  "common.cancel": "Отмена",
+  "common.loading": "Загрузка…",
+  "common.retry": "Повторить",
+  "common.delete": "Удалить",
+  "common.saving": "Сохранение…",
+  "home.title": "Дашборд",
+  "home.subtitle": "Сводка метрик за выбранный период.",
+  "analytics.title": "Аналитика",
+  "analytics.subtitle": "Расширенные метрики. Графики доступны при периоде ≤ 90 дней.",
+  "period.label": "Период",
+  "period.custom": "Вручную",
+  "period.from": "С даты",
+  "period.to": "По дату",
+  "period.granularity": "Шаг",
+  "period.day": "По дням",
+  "period.week": "По неделям",
+  "period.days": "дней",
+  "toast.close": "Закрыть",
+  "chart.empty": "Нет данных",
+  "chart.empty_body": "За выбранный период метрик пока нет.",
+  "chart.span_title": "Слишком длинный период",
+  "chart.span_body": "Ограничьте период ≤ 90 дней, чтобы увидеть графики.",
+  "chart.error": "Не удалось загрузить",
+  "chart.error_body": "Проверьте соединение и попробуйте снова.",
+  "chart.activity": "Активность",
+  "chart.activity_sub": "Новые пользователи, питомцы и сканирования",
+  "chart.pets": "Питомцы",
+  "chart.scans": "Сканирования",
+  "chart.scans_breakdown": "Статусы сканирований",
+  "chart.scans_flow": "Поток сканирований",
+  "chart.new_users": "Новые пользователи",
+  "chart.done": "Готово",
+  "chart.created": "Создано",
+  "chart.failed": "Ошибки",
+  "chart.open_list": "Открыть список →",
+  "kpi.users": "Пользователи",
+  "kpi.new": "новые",
+  "kpi.pets": "Питомцы",
+  "kpi.scans": "Сканирования",
+  "kpi.vaccinations": "Вакцинации",
+  "kpi.treatments": "Обработки",
+  "kpi.operations": "Операции",
+  "kpi.admins": "Админы",
+  "kpi.scans_done": "Сканов готово",
+  "kpi.scans_queue": "Очередь / обработка",
+  "kpi.scans_failed": "Ошибки сканов",
+  "kpi.total": "Всего",
+  "kpi.completed": "Завершено",
+  "section.users": "Пользователи",
+  "section.pets": "Питомцы",
+  "section.scans": "Сканирования",
+  "section.medical": "Медицина",
+  "scan.pending": "Ожидание",
+  "scan.processing": "Обработка",
+  "scan.completed": "Готово",
+  "scan.failed": "Ошибка",
+  "cmd.title": "Командная палитра",
+  "cmd.placeholder": "Поиск раздела или таблицы…",
+  "cmd.open": "Командная палитра",
+  "cmd.open_short": "⌘K",
+  "cmd.close": "Закрыть",
+  "cmd.results": "Результаты",
+  "cmd.empty": "Ничего не найдено",
+  "cmd.group_nav": "Навигация",
+  "cmd.group_resources": "Таблицы",
+  "cmd.group_jump": "Переход",
+  "cmd.group_recent": "Недавние",
+  "cmd.hint_nav": "навигация",
+  "cmd.hint_open": "открыть",
+  "cmd.jump_user": "Пользователь #{id}",
+  "cmd.jump_pet": "Питомец #{id}",
+  "cmd.jump_scan": "Скан {id}…",
+  "lang.ru": "RU",
+  "lang.en": "EN",
+  "badge.deleted": "удалён",
+};
+
+const en: Dict = {
+  "nav.dashboard": "Dashboard",
+  "nav.analytics": "Analytics",
+  "nav.records": "Records",
+  "nav.collapse": "Collapse",
+  "nav.expand": "Expand",
+  "auth.title": "Pitomo Admin sign in",
+  "auth.hint": "Sign in via Telegram bot @{bot}",
+  "auth.button": "Sign in with Telegram",
+  "auth.waiting": "Waiting for confirmation…",
+  "auth.qr_hint": "Scan the QR code or open the bot",
+  "auth.open_bot": "Open @{bot}",
+  "auth.cancel": "Cancel",
+  "auth.expired": "Login session expired. Try again.",
+  "auth.lab": "Lab confirm",
+  "auth.denied": "Access denied",
+  "auth.denied_body":
+    "Your account is signed in, but is_admin is not set. Contact an administrator.",
+  "auth.logout": "Log out",
+  "auth.back_product": "Back to product",
+  "auth.theme_light": "Light theme",
+  "auth.theme_dark": "Dark theme",
+  "list.create": "Create",
+  "list.columns": "Columns",
+  "list.empty": "No records",
+  "list.total": "Total: {n} · Page {page} / {pages}",
+  "list.open": "Open",
+  "list.selected": "Selected: {n}",
+  "list.bulk_delete": "Delete selected",
+  "list.bulk_deleting": "Deleting…",
+  "list.unknown": "Unknown resource: {resource}",
+  "list.back_home": "← Home",
+  "list.page_size": "Per page",
+  "list.copy_id": "Copy ID",
+  "list.empty_hint": "Change filters or search query.",
+  "list.select_all_page": "Select all on page",
+  "list.clear_selection": "Clear selection",
+  "list.export_csv": "CSV",
+  "list.export_xlsx": "Excel",
+  "list.exporting": "Exporting…",
+  "list.export_ok": "Downloaded ({format})",
+  "filters.hide": "Hide filters",
+  "filters.show": "Filters",
+  "filters.reset": "Reset",
+  "filters.search": "Search…",
+  "filters.all": "All",
+  "filters.yes": "Yes",
+  "filters.no": "No",
+  "record.save": "Save",
+  "record.delete": "Delete",
+  "record.created": "Record created",
+  "record.updated": "Record updated",
+  "record.deleted": "Record deleted",
+  "record.create_title": "Create",
+  "record.edit_title": "Record #{id}",
+  "record.copied": "Copied",
+  "record.related": "Related",
+  "record.link_user": "User",
+  "record.link_pet": "Pet",
+  "record.link_scan": "Scan",
+  "confirm.delete_title": "Delete record?",
+  "confirm.delete_body": "This action cannot be undone.",
+  "confirm.bulk_title": "Delete records?",
+  "confirm.bulk_body": "You are about to delete {n} records. This cannot be undone.",
+  "common.confirm": "Confirm",
+  "common.cancel": "Cancel",
+  "common.loading": "Loading…",
+  "common.retry": "Retry",
+  "common.delete": "Delete",
+  "common.saving": "Saving…",
+  "home.title": "Dashboard",
+  "home.subtitle": "Metrics overview for the selected period.",
+  "analytics.title": "Analytics",
+  "analytics.subtitle": "Extended metrics. Charts available when span ≤ 90 days.",
+  "period.label": "Period",
+  "period.custom": "Custom",
+  "period.from": "From",
+  "period.to": "To",
+  "period.granularity": "Granularity",
+  "period.day": "Daily",
+  "period.week": "Weekly",
+  "period.days": "days",
+  "toast.close": "Close",
+  "chart.empty": "No data",
+  "chart.empty_body": "No metrics for the selected period yet.",
+  "chart.span_title": "Period too long",
+  "chart.span_body": "Limit the range to ≤ 90 days to see charts.",
+  "chart.error": "Failed to load",
+  "chart.error_body": "Check your connection and try again.",
+  "chart.activity": "Activity",
+  "chart.activity_sub": "New users, pets and passport scans",
+  "chart.pets": "Pets",
+  "chart.scans": "Scans",
+  "chart.scans_breakdown": "Scan statuses",
+  "chart.scans_flow": "Scan flow",
+  "chart.new_users": "New users",
+  "chart.done": "Done",
+  "chart.created": "Created",
+  "chart.failed": "Failed",
+  "chart.open_list": "Open list →",
+  "kpi.users": "Users",
+  "kpi.new": "new",
+  "kpi.pets": "Pets",
+  "kpi.scans": "Scans",
+  "kpi.vaccinations": "Vaccinations",
+  "kpi.treatments": "Treatments",
+  "kpi.operations": "Operations",
+  "kpi.admins": "Admins",
+  "kpi.scans_done": "Scans done",
+  "kpi.scans_queue": "Queue / processing",
+  "kpi.scans_failed": "Failed scans",
+  "kpi.total": "Total",
+  "kpi.completed": "Completed",
+  "section.users": "Users",
+  "section.pets": "Pets",
+  "section.scans": "Scans",
+  "section.medical": "Medical",
+  "scan.pending": "Pending",
+  "scan.processing": "Processing",
+  "scan.completed": "Completed",
+  "scan.failed": "Failed",
+  "cmd.title": "Command palette",
+  "cmd.placeholder": "Search section or table…",
+  "cmd.open": "Command palette",
+  "cmd.open_short": "⌘K",
+  "cmd.close": "Close",
+  "cmd.results": "Results",
+  "cmd.empty": "Nothing found",
+  "cmd.group_nav": "Navigation",
+  "cmd.group_resources": "Tables",
+  "cmd.group_jump": "Jump",
+  "cmd.group_recent": "Recent",
+  "cmd.hint_nav": "navigate",
+  "cmd.hint_open": "open",
+  "cmd.jump_user": "User #{id}",
+  "cmd.jump_pet": "Pet #{id}",
+  "cmd.jump_scan": "Scan {id}…",
+  "lang.ru": "RU",
+  "lang.en": "EN",
+  "badge.deleted": "deleted",
+};
+
+const DICTS: Record<Locale, Dict> = { ru, en };
+const STORAGE_KEY = "pitomo-admin-lang";
+
+type I18nValue = {
+  locale: Locale;
+  setLocale: (l: Locale) => void;
+  t: (key: string, vars?: Record<string, string | number>) => string;
+};
+
+const I18nContext = createContext<I18nValue | null>(null);
+
+function interpolate(template: string, vars?: Record<string, string | number>): string {
+  if (!vars) return template;
+  return template.replace(/\{(\w+)\}/g, (_, k: string) =>
+    vars[k] != null ? String(vars[k]) : `{${k}}`,
+  );
+}
+
+export function LanguageProvider({ children }: { children: ReactNode }) {
+  const [locale, setLocaleState] = useState<Locale>(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw === "en" || raw === "ru") return raw;
+    } catch {
+      /* ignore */
+    }
+    return "ru";
+  });
+
+  useEffect(() => {
+    document.documentElement.lang = locale;
+    try {
+      localStorage.setItem(STORAGE_KEY, locale);
+    } catch {
+      /* ignore */
+    }
+  }, [locale]);
+
+  const setLocale = useCallback((l: Locale) => setLocaleState(l), []);
+
+  const t = useCallback(
+    (key: string, vars?: Record<string, string | number>) => {
+      const dict = DICTS[locale];
+      const fallback = DICTS.ru[key] ?? key;
+      return interpolate(dict[key] ?? fallback, vars);
+    },
+    [locale],
+  );
+
+  const value = useMemo(() => ({ locale, setLocale, t }), [locale, setLocale, t]);
+  return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
+}
+
+export function useI18n() {
+  const ctx = useContext(I18nContext);
+  if (!ctx) throw new Error("useI18n must be used within LanguageProvider");
+  return ctx;
+}

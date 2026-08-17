@@ -15,6 +15,7 @@ type User struct {
 	Email     string     `json:"email,omitempty"`
 	BirthDate *time.Time `json:"birth_date,omitempty"`
 	Locale    string     `json:"locale"`
+	IsAdmin   bool       `json:"is_admin"`
 	CreatedAt time.Time  `json:"created_at"`
 	UpdatedAt time.Time  `json:"updated_at"`
 }

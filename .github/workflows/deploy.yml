@@ -25,6 +25,7 @@ jobs:
       api: ${{ steps.resolve.outputs.api }}
       worker: ${{ steps.resolve.outputs.worker }}
       web: ${{ steps.resolve.outputs.web }}
+      admin: ${{ steps.resolve.outputs.admin }}
       nginx: ${{ steps.resolve.outputs.nginx }}
       any: ${{ steps.resolve.outputs.any }}
       services: ${{ steps.resolve.outputs.services }}
@@ -41,6 +42,8 @@ jobs:
               - 'worker/**'
             web:
               - 'web/**'
+            admin:
+              - 'admin/**'
             nginx:
               - 'nginx-app/**'
             deploy_meta:
@@ -55,6 +58,7 @@ jobs:
           FILTER_API: ${{ steps.filter.outputs.api }}
           FILTER_WORKER: ${{ steps.filter.outputs.worker }}
           FILTER_WEB: ${{ steps.filter.outputs.web }}
+          FILTER_ADMIN: ${{ steps.filter.outputs.admin }}
           FILTER_NGINX: ${{ steps.filter.outputs.nginx }}
           FILTER_META: ${{ steps.filter.outputs.deploy_meta }}
         run: |
@@ -67,18 +71,21 @@ jobs:
           api=false
           worker=false
           web=false
+          admin=false
           nginx=false
 
           if [ "$force" = true ]; then
             api=true
             worker=true
             web=true
+            admin=true
             nginx=true
           else
             [ "${FILTER_API}" = "true" ] && api=true
             [ "${FILTER_WORKER}" = "true" ] && worker=true
             [ "${FILTER_WEB}" = "true" ] && web=true
-            if [ "$api" = true ] || [ "$worker" = true ] || [ "$web" = true ] || [ "${FILTER_NGINX}" = "true" ]; then
+            [ "${FILTER_ADMIN}" = "true" ] && admin=true
+            if [ "$api" = true ] || [ "$worker" = true ] || [ "$web" = true ] || [ "$admin" = true ] || [ "${FILTER_NGINX}" = "true" ]; then
               nginx=true
             fi
           fi
@@ -87,6 +94,7 @@ jobs:
           [ "$api" = true ] && services+=(pitomo-api)
           [ "$worker" = true ] && services+=(pitomo-worker)
           [ "$web" = true ] && services+=(pitomo-web)
+          [ "$admin" = true ] && services+=(pitomo-admin)
           [ "$nginx" = true ] && services+=(pitomo-nginx)
 
           any=false
@@ -98,12 +106,13 @@ jobs:
             echo "api=${api}"
             echo "worker=${worker}"
             echo "web=${web}"
+            echo "admin=${admin}"
             echo "nginx=${nginx}"
             echo "any=${any}"
             echo "services=${services[*]}"
           } >> "$GITHUB_OUTPUT"
 
-          echo "Build plan: api=${api} worker=${worker} web=${web} nginx=${nginx}"
+          echo "Build plan: api=${api} worker=${worker} web=${web} admin=${admin} nginx=${nginx}"
           echo "Deploy services: ${services[*]:-none}"
 
   build-api:
@@ -277,6 +286,63 @@ jobs:
           done
           exit 1
 
+  build-admin:
+    name: build admin
+    needs: changes
+    if: needs.changes.outputs.admin == 'true'
+    runs-on: ubuntu-latest
+    env:
+      IMAGE_TAG: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: true
+      - name: Write env
+        env:
+          ENV_ADMIN: ${{ secrets.ENV_ADMIN }}
+        run: |
+          mkdir -p .envs
+          printf '%s\n' "$ENV_ADMIN" > .envs/.env.admin
+      - uses: docker/setup-buildx-action@v4
+      - name: Login to Docker Hub (retry)
+        env:
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          sleep $((RANDOM % 15))
+          for i in 1 2 3 4 5 6; do
+            if printf '%s\n' "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin; then
+              exit 0
+            fi
+            echo "docker login failed (attempt $i), backing off..."
+            sleep $((i * 8))
+          done
+          echo "docker login failed after retries"
+          exit 1
+      - name: Build and push
+        run: |
+          set -euo pipefail
+          for i in 1 2 3 4; do
+            if docker buildx build --push \
+              --tag "${DOCKERHUB_USERNAME}/pitomo-admin:${IMAGE_TAG}" \
+              --tag "${DOCKERHUB_USERNAME}/pitomo-admin:latest" \
+              --file admin/Dockerfile \
+              --build-context admin_env=.envs \
+              admin; then
+              exit 0
+            fi
+            echo "build/push failed (attempt $i), retrying..."
+            sleep $((i * 10))
+          done
+          exit 1
+
   build-nginx:
     name: build nginx
     needs: changes
@@ -337,7 +403,7 @@ jobs:
 
   deploy:
     name: deploy
-    needs: [changes, build-api, build-worker, build-web, build-nginx]
+    needs: [changes, build-api, build-worker, build-web, build-admin, build-nginx]
     if: |
       always() &&
       needs.changes.result == 'success' &&
@@ -345,6 +411,7 @@ jobs:
       (needs.build-api.result == 'success' || needs.build-api.result == 'skipped') &&
       (needs.build-worker.result == 'success' || needs.build-worker.result == 'skipped') &&
       (needs.build-web.result == 'success' || needs.build-web.result == 'skipped') &&
+      (needs.build-admin.result == 'success' || needs.build-admin.result == 'skipped') &&
       (needs.build-nginx.result == 'success' || needs.build-nginx.result == 'skipped')
     runs-on: ubuntu-latest
     env:
@@ -447,14 +514,27 @@ jobs:
              if has pitomo-web; then
                replace pitomo-web pitomo_web
              fi
+             if has pitomo-admin; then
+               replace pitomo-admin pitomo_admin
+             fi
              if has pitomo-nginx; then
-               # nginx resolves pitomo_web at start — ensure frontend is up first
+               # nginx resolves pitomo_web / pitomo_admin at start — ensure they are up first
                if ! docker inspect -f '{{.State.Running}}' pitomo_web 2>/dev/null | grep -qx true; then
                  echo 'pitomo_web not running — starting before nginx'
                  \"\${COMPOSE[@]}\" up -d pitomo-web
                  for i in \$(seq 1 20); do
                    st=\$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' pitomo_web 2>/dev/null || echo missing)
                    echo \"web: \$st (\$i)\"
+                   [ \"\$st\" = healthy ] || [ \"\$st\" = running ] && break
+                   sleep 2
+                 done
+               fi
+               if ! docker inspect -f '{{.State.Running}}' pitomo_admin 2>/dev/null | grep -qx true; then
+                 echo 'pitomo_admin not running — starting before nginx'
+                 \"\${COMPOSE[@]}\" up -d pitomo-admin
+                 for i in \$(seq 1 20); do
+                   st=\$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' pitomo_admin 2>/dev/null || echo missing)
+                   echo \"admin: \$st (\$i)\"
                    [ \"\$st\" = healthy ] || [ \"\$st\" = running ] && break
                    sleep 2
                  done
@@ -491,6 +571,24 @@ jobs:
                  echo 'short-name failed; trying shared-web FQDN + nginx logs'
                  docker logs pitomo_nginx --tail 40 2>&1 || true
                  docker exec pitomo_api curl -sf http://pitomo_nginx.shared-web/api/health
+               fi
+               echo
+             fi
+             if docker inspect -f '{{.State.Running}}' pitomo_nginx 2>/dev/null | grep -qx true; then
+               echo '=== nginx /admin/ (SPA) ==='
+               admin_code=\$(docker exec pitomo_api curl -sf -o /dev/null -w '%{http_code}' http://pitomo_nginx/admin/ || true)
+               echo \"/admin/ -> \$admin_code\"
+               if [ \"\$admin_code\" != 200 ]; then
+                 echo 'admin SPA smoke failed'
+                 docker logs pitomo_admin --tail 40 2>&1 || true
+                 exit 1
+               fi
+               echo '=== /admin/api/auth/me without token → expect 401 ==='
+               me_code=\$(docker exec pitomo_api curl -s -o /dev/null -w '%{http_code}' http://pitomo_nginx/admin/api/auth/me || true)
+               echo \"/admin/api/auth/me -> \$me_code\"
+               if [ \"\$me_code\" != 401 ]; then
+                 echo 'admin API anonymous smoke unexpected (want 401)'
+                 exit 1
                fi
                echo
              fi

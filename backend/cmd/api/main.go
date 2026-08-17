@@ -14,6 +14,7 @@ import (
 	chimw "github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
 
+	"github.com/go-rshok/pitomo/backend/internal/admin"
 	"github.com/go-rshok/pitomo/backend/internal/auth"
 	"github.com/go-rshok/pitomo/backend/internal/config"
 	"github.com/go-rshok/pitomo/backend/internal/db"
@@ -84,6 +85,9 @@ func main() {
 	r.Post("/auth/tg/lab-confirm", authH.LabConfirm)
 	r.Post("/auth/refresh", authH.Refresh)
 	r.Post("/tg/webhook", authH.Webhook)
+
+	adminH := admin.NewHandler(pool, authSvc, cfg.UploadDir, cfg.PassportScanDir)
+	admin.Mount(r, authSvc, adminH)
 
 	r.Route("/internal", func(ir chi.Router) {
 		ir.Use(appmw.InternalToken(cfg.InternalWorkerToken))

@@ -16,3 +16,4 @@ backups/
 **/*.pem
 **/credentials.json
 **/credentials.*
+SamPasport
