@@ -2,12 +2,10 @@ package ocr
 
 import (
 	"bytes"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
-	"os"
 	"strings"
 	"time"
 )
@@ -89,18 +87,6 @@ func (p *OpenAIProvider) ExtractPassport(imagePath string) (*ExtractionResult, e
 		return nil, fmt.Errorf("empty openai response")
 	}
 	return parseExtractionJSON(apiResp.Choices[0].Message.Content)
-}
-
-func encodeImage(imagePath string) (b64, mime string, err error) {
-	data, err := os.ReadFile(imagePath)
-	if err != nil {
-		return "", "", err
-	}
-	mime = "image/jpeg"
-	if strings.HasSuffix(strings.ToLower(imagePath), ".png") {
-		mime = "image/png"
-	}
-	return base64.StdEncoding.EncodeToString(data), mime, nil
 }
 
 func parseExtractionJSON(content string) (*ExtractionResult, error) {
