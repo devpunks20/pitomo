@@ -893,40 +893,267 @@
 }
 
 .passport-scan__icon {
-  min-width: 3.5rem;
-  width: auto;
-  max-width: 8rem;
-  height: 3.5rem;
-  border-radius: 0.85rem;
-  background: var(--surface, #fff);
+  width: 5rem;
+  height: 5rem;
+  flex-shrink: 0;
   display: grid;
   place-items: center;
-  font-size: 1.75rem;
-  overflow: hidden;
-  flex-shrink: 0;
+}
+
+/* Passport OCR scan animation */
+.passport-scan-anim {
+  position: relative;
+  width: 5rem;
+  height: 5rem;
+  color: var(--pet-color, var(--accent));
+}
+
+.passport-scan-anim__ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.passport-scan-anim__ring-track {
+  stroke: var(--accent-soft);
+}
+
+.passport-scan-anim__ring-progress {
+  stroke: var(--accent);
+  transition: stroke-dashoffset 0.45s ease;
+}
+
+.passport-scan-anim--scanning .passport-scan-anim__ring-progress {
+  filter: drop-shadow(0 0 4px var(--accent-glow));
+}
+
+.passport-scan-anim__ring-pulse {
+  stroke: var(--accent);
+  opacity: 0.35;
+  transform-origin: center;
+  animation: passport-scan-ring-pulse 1.6s ease-out infinite;
+}
+
+.passport-scan-anim__scene {
+  position: absolute;
+  inset: 0.55rem;
+  border-radius: 0.65rem;
+  background: var(--bg-elevated, #fff);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+  overflow: hidden;
 }
 
-.passport-scan__previews {
+.passport-scan-anim__path {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.passport-scan-anim__ground {
+  position: absolute;
+  left: 0.2rem;
+  right: 0.2rem;
+  bottom: 0.45rem;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--border) 12%,
+    var(--accent-soft) 50%,
+    var(--border) 88%,
+    transparent 100%
+  );
+  opacity: 0.85;
+}
+
+.passport-scan-anim--scanning .passport-scan-anim__ground {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--accent-soft) 8%,
+    color-mix(in srgb, var(--accent) 35%, transparent) 50%,
+    var(--accent-soft) 92%,
+    transparent 100%
+  );
+}
+
+.passport-scan-anim__doc {
+  position: absolute;
+  left: 0.15rem;
+  bottom: 0.35rem;
+  width: 0.85rem;
+  height: 0.85rem;
+  color: var(--text-muted);
+  opacity: 0.7;
+}
+
+.passport-scan-anim__pet {
+  width: 1.65rem;
+  height: auto;
+  display: block;
+}
+
+.passport-scan-anim__pet--idle {
+  position: absolute;
+  right: 0.2rem;
+  bottom: 0.15rem;
+}
+
+.passport-scan-anim__kennel {
+  position: absolute;
+  right: 0.1rem;
+  bottom: 0.55rem;
+  width: 1rem;
+  height: 1rem;
+  color: var(--text-muted);
+  transition: color 0.35s ease;
+}
+
+.passport-scan-anim__kennel--home {
+  color: var(--accent);
+}
+
+.passport-scan-anim__dog-wrap {
+  position: absolute;
+  bottom: 0.2rem;
+  left: 8%;
+  width: 1.65rem;
+  transform: translateX(-10%);
+  z-index: 2;
+}
+
+.passport-scan-anim--scanning .passport-scan-anim__pet {
+  transform-origin: center bottom;
+}
+
+.passport-scan-anim__paws {
+  position: absolute;
+  left: 0.15rem;
+  right: 1.1rem;
+  bottom: 0.05rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1px;
+  pointer-events: none;
+}
+
+.passport-scan-anim__paw {
+  width: 0.55rem;
+  height: 0.55rem;
+  color: var(--border);
+  opacity: 0.45;
+  transition: color 0.3s ease, opacity 0.3s ease, transform 0.3s ease;
+}
+
+.passport-scan-anim__paw--filled {
+  color: var(--accent);
+  opacity: 1;
+  transform: scale(1.05);
+}
+
+.passport-scan-anim__check {
+  position: absolute;
+  top: 0.1rem;
+  right: 0.1rem;
+  width: 0.95rem;
+  height: 0.95rem;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent), #9333ea);
+  color: #fff;
+  font-size: 0.55rem;
+  font-weight: 700;
   display: grid;
-  grid-template-columns: repeat(2, 1.5rem);
-  gap: 2px;
-  padding: 0.25rem;
-  width: 100%;
-  height: 100%;
+  place-items: center;
+  line-height: 1;
+  box-shadow: 0 2px 6px var(--accent-glow);
 }
 
-.passport-scan__previews img {
-  width: 1.5rem;
-  height: 1.5rem;
-  object-fit: cover;
-  border-radius: 0.25rem;
+.passport-scan-anim__error-scene {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
 }
 
-.passport-scan__icon > img {
+.passport-scan-anim__pet--sad {
+  opacity: 0.85;
+  filter: saturate(0.75);
+}
+
+.passport-scan-anim__error-mark {
+  position: absolute;
+  top: 0.15rem;
+  right: 0.15rem;
+  width: 0.95rem;
+  height: 0.95rem;
+  border-radius: 50%;
+  background: #dc2626;
+  color: #fff;
+  font-size: 0.65rem;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  line-height: 1;
+  box-shadow: 0 2px 6px rgba(220, 38, 38, 0.35);
+}
+
+.passport-scan-anim--complete .passport-scan-anim__ring-progress {
+  stroke: #22c55e;
+}
+
+.passport-scan-anim--error .passport-scan-anim__ring-progress {
+  stroke: #dc2626;
+}
+
+.passport-scan-anim__previews {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1px;
+  padding: 2px;
+  z-index: 0;
+  opacity: 0.35;
+}
+
+.passport-scan-anim__previews img {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  border-radius: 0.2rem;
+}
+
+.passport-scan-anim--complete .passport-scan-anim__path {
+  z-index: 1;
+}
+
+@keyframes passport-scan-ring-pulse {
+  0% {
+    transform: rotate(-90deg) scale(1);
+    opacity: 0.4;
+  }
+  100% {
+    transform: rotate(-90deg) scale(1.12);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .passport-scan-anim__ring-pulse {
+    animation: none;
+    display: none;
+  }
+
+  .passport-scan-anim__ring-progress {
+    transition: none;
+  }
+
+  .passport-scan-anim__paw {
+    transition: none;
+  }
 }
 
 .passport-scan__text {

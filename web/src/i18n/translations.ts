@@ -136,6 +136,10 @@ const ru = {
   scan_passport_hint: "Проверьте поля ниже — рукописный текст и наклейки могут распознаться неточно.",
   scan_success: "Данные из паспорта загружены",
   scan_error: "Не удалось распознать паспорт",
+  scan_anim_aria_idle: "Готов к сканированию паспорта",
+  scan_anim_aria_scanning: "Распознавание {{current}} из {{total}}",
+  scan_anim_aria_complete: "Паспорт успешно распознан",
+  scan_anim_aria_error: "Ошибка распознавания паспорта",
   auth_session_expired: "Сессия входа истекла. Попробуйте снова",
 } as const;
 
@@ -273,6 +277,10 @@ const en: Record<TranslationKey, string> = {
   scan_passport_hint: "Review the fields below — handwriting and stickers may be read inaccurately.",
   scan_success: "Passport data loaded",
   scan_error: "Could not scan passport",
+  scan_anim_aria_idle: "Ready to scan passport",
+  scan_anim_aria_scanning: "Scanning {{current}} of {{total}}",
+  scan_anim_aria_complete: "Passport scanned successfully",
+  scan_anim_aria_error: "Passport scan failed",
   auth_session_expired: "Login session expired. Please try again",
 };
 
@@ -410,6 +418,10 @@ const kk: Record<TranslationKey, string> = {
   scan_passport_hint: "Төмендегі өрістерді тексеріңіз — қолмен жазылған мәтін мен жапсырмалар дәл танылмауы мүмкін.",
   scan_success: "Паспорт деректері жүктелді",
   scan_error: "Паспортты тану сәтсіз",
+  scan_anim_aria_idle: "Паспортты сканерлеуге дайын",
+  scan_anim_aria_scanning: "Тану {{current}} / {{total}}",
+  scan_anim_aria_complete: "Паспорт сәтті танылды",
+  scan_anim_aria_error: "Паспортты тану қатесі",
   auth_session_expired: "Кіру сеансы аяқталды. Қайта көріңіз",
 };
 
@@ -547,6 +559,10 @@ const zh: Record<TranslationKey, string> = {
   scan_passport_hint: "请检查下方字段——手写内容和贴纸可能识别不准确。",
   scan_success: "护照数据已加载",
   scan_error: "无法识别护照",
+  scan_anim_aria_idle: "准备扫描护照",
+  scan_anim_aria_scanning: "正在识别 {{current}} / {{total}}",
+  scan_anim_aria_complete: "护照识别成功",
+  scan_anim_aria_error: "护照识别失败",
   auth_session_expired: "登录会话已过期，请重试",
 };
 
