@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties } from "react";
 import { useReducedMotion } from "framer-motion";
 import type { LottieRefCurrentProps } from "lottie-react";
 
@@ -73,6 +73,26 @@ function PawIcon({ className }: { className?: string }) {
   );
 }
 
+function SadPawIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true" fill="currentColor">
+      <ellipse cx="12" cy="16" rx="5" ry="4" opacity="0.9" />
+      <circle cx="6.5" cy="9.5" r="2.2" />
+      <circle cx="12" cy="7" r="2.2" />
+      <circle cx="17.5" cy="9.5" r="2.2" />
+      <circle cx="9" cy="13.5" r="1" fill="var(--bg-elevated, #1a1028)" />
+      <circle cx="15" cy="13.5" r="1" fill="var(--bg-elevated, #1a1028)" />
+      <path
+        d="M9.5 17.5 Q12 16 14.5 17.5"
+        fill="none"
+        stroke="var(--bg-elevated, #1a1028)"
+        strokeWidth="1.2"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
 function LottiePlayer(props: LottiePlayerProps) {
   const [Player, setPlayer] = useState<ComponentType<LottiePlayerProps> | null>(null);
 
@@ -124,13 +144,15 @@ export function PassportScanAnimation({
 }: PassportScanAnimationProps) {
   const reducedMotion = useReducedMotion();
   const successRef = useRef<LottieRefCurrentProps>(null);
-  const ratio =
-    state === "complete" ? 1 : state === "scanning" ? progressRatio(current, total) : 0;
-  const ringRadius = 34;
-  const ringCircumference = 2 * Math.PI * ringRadius;
-  const ringOffset = ringCircumference * (1 - ratio);
+  const prevCurrentRef = useRef(current);
+  const [bounceIndex, setBounceIndex] = useState<number | null>(null);
+
   const pawSlots = Math.min(Math.max(total, 1), 8);
+  const showTrail = total > 1 && state !== "idle";
   const showPreviews = previews.length > 0 && state === "complete";
+
+  const ratio =
+    state === "complete" ? 1 : state === "error" ? progressRatio(current, total) : progressRatio(current, total);
 
   const lottieAsset: LottieAsset | null =
     state === "scanning" ? "dog-walking" : state === "complete" ? "scan-success" : null;
@@ -142,51 +164,31 @@ export function PassportScanAnimation({
     }
   }, [state, lottieData]);
 
+  useEffect(() => {
+    if (current > prevCurrentRef.current && state === "scanning") {
+      setBounceIndex(current - 1);
+      const timer = window.setTimeout(() => setBounceIndex(null), 650);
+      prevCurrentRef.current = current;
+      return () => window.clearTimeout(timer);
+    }
+    prevCurrentRef.current = current;
+  }, [current, state]);
+
   const percentLabel = useMemo(() => {
+    if (state === "complete" && total > 1) return `${total}/${total}`;
     if (state !== "scanning" || total <= 1) return null;
     return `${current}/${total}`;
   }, [state, current, total]);
 
+  const filledCount = state === "complete" ? pawSlots : state === "error" ? Math.max(0, current - 1) : current;
+
   return (
     <div
-      className={`passport-scan-anim passport-scan-anim--${state}`}
+      className={`passport-scan-anim passport-scan-anim--${state}${reducedMotion ? " passport-scan-anim--reduced" : ""}`}
       role="img"
       aria-label={ariaLabel}
     >
-      <svg className="passport-scan-anim__ring" viewBox="0 0 80 80" aria-hidden="true">
-        <circle
-          className="passport-scan-anim__ring-track"
-          cx="40"
-          cy="40"
-          r={ringRadius}
-          fill="none"
-          strokeWidth="4"
-        />
-        <circle
-          className="passport-scan-anim__ring-progress"
-          cx="40"
-          cy="40"
-          r={ringRadius}
-          fill="none"
-          strokeWidth="4"
-          strokeDasharray={ringCircumference}
-          strokeDashoffset={state === "idle" ? ringCircumference : ringOffset}
-          strokeLinecap="round"
-          transform="rotate(-90 40 40)"
-        />
-        {state === "scanning" && !reducedMotion ? (
-          <circle
-            className="passport-scan-anim__ring-pulse"
-            cx="40"
-            cy="40"
-            r={ringRadius}
-            fill="none"
-            strokeWidth="4"
-          />
-        ) : null}
-      </svg>
-
-      <div className="passport-scan-anim__center">
+      <div className="passport-scan-anim__stage">
         {showPreviews ? (
           <div className="passport-scan-anim__previews" aria-hidden="true">
             {previews.map((src) => (
@@ -196,7 +198,10 @@ export function PassportScanAnimation({
         ) : null}
 
         {state === "idle" ? (
-          <DocumentIcon className="passport-scan-anim__doc-icon" />
+          <div className="passport-scan-anim__idle-doc">
+            <DocumentIcon className="passport-scan-anim__doc-icon" />
+            {!reducedMotion ? <span className="passport-scan-anim__scan-beam" aria-hidden="true" /> : null}
+          </div>
         ) : null}
 
         {state === "scanning" && lottieData ? (
@@ -223,28 +228,47 @@ export function PassportScanAnimation({
         ) : null}
 
         {state === "error" ? (
-          <span className="passport-scan-anim__error-icon" aria-hidden="true">
-            !
-          </span>
+          <SadPawIcon className="passport-scan-anim__sad-paw" />
         ) : null}
 
         {percentLabel ? (
-          <span className="passport-scan-anim__fraction" aria-hidden="true">
+          <span className="passport-scan-anim__badge" aria-hidden="true">
             {percentLabel}
           </span>
         ) : null}
       </div>
 
-      {state === "scanning" && total > 1 ? (
-        <div className="passport-scan-anim__paws" aria-hidden="true">
-          {Array.from({ length: pawSlots }, (_, i) => (
-            <PawIcon
-              key={i}
-              className={`passport-scan-anim__paw${i < current ? " passport-scan-anim__paw--filled" : ""}${
-                i === current - 1 && !reducedMotion ? " passport-scan-anim__paw--active" : ""
-              }`}
+      {showTrail ? (
+        <div className="passport-scan-anim__trail" aria-hidden="true">
+          <div className="passport-scan-anim__trail-rail">
+            <div
+              className="passport-scan-anim__trail-fill"
+              style={{ "--trail-progress": String(ratio) } as CSSProperties}
             />
-          ))}
+          </div>
+          <div className="passport-scan-anim__paws">
+            {Array.from({ length: pawSlots }, (_, i) => {
+              const filled = i < filledCount;
+              const isCurrent = state === "scanning" && i === current - 1;
+              const justBounced = bounceIndex === i && !reducedMotion;
+
+              return (
+                <PawIcon
+                  key={i}
+                  className={[
+                    "passport-scan-anim__paw",
+                    filled ? "passport-scan-anim__paw--filled" : "",
+                    isCurrent && !reducedMotion ? "passport-scan-anim__paw--current" : "",
+                    justBounced ? "passport-scan-anim__paw--bounce" : "",
+                    state === "complete" ? "passport-scan-anim__paw--success" : "",
+                    state === "error" && filled ? "passport-scan-anim__paw--error-lit" : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                />
+              );
+            })}
+          </div>
         </div>
       ) : null}
     </div>

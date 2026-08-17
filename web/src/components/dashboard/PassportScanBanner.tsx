@@ -30,6 +30,7 @@ export function PassportScanBanner({ onPrefill, disabled }: PassportScanBannerPr
   const [state, setState] = useState<ScanState>("idle");
   const [previews, setPreviews] = useState<string[]>([]);
   const [progress, setProgress] = useState<{ current: number; total: number } | null>(null);
+  const [lastProgress, setLastProgress] = useState<{ current: number; total: number } | null>(null);
 
   useEffect(() => {
     return () => {
@@ -51,11 +52,14 @@ export function PassportScanBanner({ onPrefill, disabled }: PassportScanBannerPr
     });
 
     setState("uploading");
+    setLastProgress(null);
     setProgress({ current: 0, total: files.length });
     try {
       setState("processing");
       const { ocr, photoFile } = await scanPassportFiles(files, (current, total) => {
-        setProgress({ current, total });
+        const next = { current, total };
+        setProgress(next);
+        setLastProgress(next);
       });
 
       const payload = ocrToPetPayload(ocr, tr);
@@ -105,8 +109,8 @@ export function PassportScanBanner({ onPrefill, disabled }: PassportScanBannerPr
         <div className="passport-scan__icon">
           <PassportScanAnimation
             state={animationState}
-            current={progress?.current ?? 0}
-            total={progress?.total ?? 1}
+            current={progress?.current ?? lastProgress?.current ?? 0}
+            total={progress?.total ?? lastProgress?.total ?? 1}
             previews={state === "done" ? previews : []}
             ariaLabel={animationAriaLabel}
           />
