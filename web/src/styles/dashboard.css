@@ -872,6 +872,33 @@
   margin: 0.5rem 0 0;
 }
 
+.form-field--error span {
+  color: color-mix(in srgb, #f87171 85%, var(--text-muted));
+}
+
+.form-field--error input,
+.form-field--error select,
+.form-field--error textarea,
+.form-field--error .custom-datepicker__control,
+.form-field--error .custom-datepicker__trigger,
+.form-field--error .custom-select__trigger {
+  border-color: color-mix(in srgb, #ef4444 50%, var(--border));
+  box-shadow: 0 0 0 3px color-mix(in srgb, #ef4444 14%, transparent);
+  animation: form-field-error-pulse 1.4s ease-out;
+}
+
+@keyframes form-field-error-pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, #ef4444 28%, transparent);
+  }
+  60% {
+    box-shadow: 0 0 0 6px color-mix(in srgb, #ef4444 0%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 3px color-mix(in srgb, #ef4444 14%, transparent);
+  }
+}
+
 .pet-form {
   display: flex;
   flex-direction: column;
@@ -1570,13 +1597,17 @@
   width: 100%;
 }
 
+.custom-select__trigger {
+  cursor: pointer;
+}
+
 .custom-select__trigger,
-.custom-datepicker__trigger {
+.custom-datepicker__control {
   width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: 0.35rem;
   padding: 0.7rem 0.85rem;
   border-radius: 0.75rem;
   border: 1px solid var(--border);
@@ -1584,23 +1615,65 @@
   color: var(--text);
   font: inherit;
   text-align: left;
-  cursor: pointer;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
+.custom-datepicker__input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 0;
+  outline: none;
+}
+
+.custom-datepicker__input::placeholder {
+  color: var(--text-muted);
+}
+
+.custom-datepicker__input:disabled {
+  cursor: not-allowed;
+}
+
+.custom-datepicker__toggle {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  margin: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  border-radius: 0.35rem;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+
+.custom-datepicker__toggle:hover:not(:disabled) {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.custom-datepicker__toggle:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
 .custom-select__trigger:hover:not(:disabled),
-.custom-datepicker__trigger:hover:not(:disabled) {
+.custom-datepicker__control:hover:not(:disabled) {
   border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
 }
 
 .custom-select--open .custom-select__trigger,
-.custom-datepicker--open .custom-datepicker__trigger {
+.custom-datepicker--open .custom-datepicker__control {
   outline: 2px solid var(--accent-soft);
   border-color: var(--accent);
 }
 
 .custom-select__trigger:disabled,
-.custom-datepicker__trigger:disabled {
+.custom-datepicker__control:has(.custom-datepicker__input:disabled) {
   opacity: 0.7;
   cursor: not-allowed;
 }

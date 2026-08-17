@@ -46,8 +46,6 @@ export function PetDetailPage() {
       setPet(updated);
       setEditing(false);
       showSuccess("save");
-    } catch (e) {
-      showErrorFrom(e);
     } finally {
       setSaving(false);
     }

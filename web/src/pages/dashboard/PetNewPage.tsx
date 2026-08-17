@@ -30,8 +30,6 @@ export function PetNewPage() {
         }
       }
       navigate(`/app/pets/${pet.id}`, { replace: true });
-    } catch (e) {
-      showErrorFrom(e);
     } finally {
       setLoading(false);
     }

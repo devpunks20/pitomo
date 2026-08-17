@@ -3,8 +3,22 @@ import type { PassportScanOCR } from "../api/passportScanApi";
 import { emptyPetPayload, emptyTreatment, emptyVaccination, uid } from "./petUtils";
 import type { TranslationKey } from "../i18n/translations";
 
+const OCR_PLACEHOLDER_RE =
+  /^(unknown|n\/a|na|none|null|—|-|\?+|not\s+(?:specified|known|available)|unspecified|не\s*указан|неизвестн|белгісіз|未知)$/i;
+
+function isOcrPlaceholder(value: string | undefined): boolean {
+  if (!value?.trim()) return true;
+  return OCR_PLACEHOLDER_RE.test(value.trim());
+}
+
+/** Drop OCR placeholder strings; leave recognized values as-is. */
+function cleanHint(value: string | undefined): string {
+  if (isOcrPlaceholder(value)) return "";
+  return value!.trim();
+}
+
 function dateOnly(value: string | undefined): string {
-  if (!value) return "";
+  if (!value || isOcrPlaceholder(value)) return "";
   return value.length >= 10 ? value.slice(0, 10) : value;
 }
 
@@ -19,16 +33,16 @@ function mapSpecies(raw: string | undefined, tr: (key: TranslationKey) => string
 function mapSex(raw: string | undefined, tr: (key: TranslationKey) => string): string {
   if (!raw) return "";
   const s = raw.toLowerCase();
-  if (s.includes("male") || s.includes("самец") || s.includes("m")) return tr("sex_male");
-  if (s.includes("female") || s.includes("самка") || s.includes("f")) return tr("sex_female");
-  return tr("sex_unknown");
+  if (/\b(male|самец|кобель)\b/.test(s) || s === "m") return tr("sex_male");
+  if (/\b(female|самка|сука)\b/.test(s) || s === "f") return tr("sex_female");
+  return "";
 }
 
 function mergeHintMaps(maps: Record<string, string>[]): Record<string, string> {
   const merged: Record<string, string> = {};
   for (const hints of maps) {
     for (const [key, value] of Object.entries(hints)) {
-      const trimmed = value?.trim();
+      const trimmed = cleanHint(value);
       if (trimmed && !merged[key]?.trim()) merged[key] = trimmed;
     }
   }
@@ -84,12 +98,12 @@ export function ocrToPetPayload(
     ocr.vaccinations?.length
       ? ocr.vaccinations.map((v) => ({
           id: uid(),
-          vaccine_name: v.vaccine_name ?? "",
-          product: v.product_name ?? v.product ?? "",
-          batch: v.batch_number ?? v.batch ?? "",
+          vaccine_name: cleanHint(v.vaccine_name),
+          product: cleanHint(v.product_name ?? v.product),
+          batch: cleanHint(v.batch_number ?? v.batch),
           date: dateOnly(v.administered_at ?? v.date),
-          dose: v.dose ?? "",
-          vet: v.veterinarian ?? v.vet ?? "",
+          dose: cleanHint(v.dose),
+          vet: cleanHint(v.veterinarian ?? v.vet),
         }))
       : base.vaccinations;
 
@@ -97,30 +111,31 @@ export function ocrToPetPayload(
     ocr.treatments?.length
       ? ocr.treatments.map((t) => ({
           id: uid(),
-          type: t.treatment_name ?? t.type ?? "",
-          product: t.product_name ?? t.product ?? "",
-          substance: t.active_substance ?? t.substance ?? "",
-          dose: t.dose ?? "",
+          type: cleanHint(t.treatment_name ?? t.type),
+          product: cleanHint(t.product_name ?? t.product),
+          substance: cleanHint(t.active_substance ?? t.substance),
+          dose: cleanHint(t.dose),
           date: dateOnly(t.administered_at ?? t.date),
         }))
       : base.treatments;
 
   const notesParts: string[] = [];
-  if (hints.owner_name) notesParts.push(`Владелец: ${hints.owner_name}`);
+  const ownerName = cleanHint(hints.owner_name);
+  if (ownerName) notesParts.push(`Владелец: ${ownerName}`);
   const rawNotes = (ocr as PassportScanOCR & { raw_notes?: string }).raw_notes?.trim();
   if (rawNotes) notesParts.push(rawNotes);
 
   return {
     ...base,
-    name: hints.name ?? "",
-    species: mapSpecies(hints.species, tr),
-    breed: hints.breed ?? "",
-    sex: mapSex(hints.sex, tr),
-    color: hints.color ?? "",
-    birth_date: hints.birth_date ? dateOnly(hints.birth_date) : null,
-    microchip: hints.microchip ?? "",
-    passport_number: hints.passport_number ?? "",
-    tattoo: hints.tattoo ?? "",
+    name: cleanHint(hints.name),
+    species: mapSpecies(cleanHint(hints.species) || undefined, tr),
+    breed: cleanHint(hints.breed),
+    sex: mapSex(cleanHint(hints.sex) || undefined, tr),
+    color: cleanHint(hints.color),
+    birth_date: hints.birth_date ? dateOnly(hints.birth_date) || null : null,
+    microchip: cleanHint(hints.microchip),
+    passport_number: cleanHint(hints.passport_number),
+    tattoo: cleanHint(hints.tattoo),
     vaccinations: vaccinations.length ? vaccinations : base.vaccinations,
     treatments: treatments.length ? treatments : base.treatments,
     notes: notesParts.join("\n"),

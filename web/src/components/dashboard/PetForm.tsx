@@ -3,12 +3,21 @@ import { CustomDatePicker } from "../ui/CustomDatePicker";
 import { CustomSelect } from "../ui/CustomSelect";
 import { FormField } from "../ui/FormField";
 import type { PetPayload, Surgery, Treatment, Vaccination } from "../../types";
+import { useToast } from "../../context/ToastContext";
 import {
   emptyPetPayload,
   emptyTreatment,
   emptyVaccination,
   uid,
 } from "../../utils/petUtils";
+import {
+  errorKeyForFieldId,
+  fieldIdForErrorCode,
+  findFirstInvalidPetField,
+  scrollToFormField,
+  type PetFormFieldId,
+} from "../../utils/petFormFields";
+import { resolveErrorCode } from "../../utils/errors";
 import { useLocale } from "../../context/LocaleContext";
 
 type PetFormProps = {
@@ -22,14 +31,28 @@ type PetFormProps = {
 
 export function PetForm({ initial, initialPhotoFile, onSubmit, onCancel, submitLabel, loading }: PetFormProps) {
   const { tr } = useLocale();
+  const { showErrorFrom } = useToast();
   const [form, setForm] = useState<PetPayload>(initial ?? emptyPetPayload());
   const [photoFile, setPhotoFile] = useState<File | null>(initialPhotoFile ?? null);
   const [photoPreview, setPhotoPreview] = useState(
     initial?.photo_url ?? (initialPhotoFile ? URL.createObjectURL(initialPhotoFile) : ""),
   );
   const [error, setError] = useState("");
+  const [highlightedField, setHighlightedField] = useState<PetFormFieldId | null>(null);
+
+  const focusField = (fieldId: PetFormFieldId) => {
+    setHighlightedField(fieldId);
+    scrollToFormField(fieldId);
+  };
+
+  const clearHighlight = () => {
+    setHighlightedField(null);
+  };
+
+  const isHighlighted = (fieldId: PetFormFieldId) => highlightedField === fieldId;
 
   const update = <K extends keyof PetPayload>(key: K, value: PetPayload[K]) => {
+    clearHighlight();
     setForm((prev) => ({ ...prev, [key]: value }));
   };
 
@@ -42,27 +65,44 @@ export function PetForm({ initial, initialPhotoFile, onSubmit, onCancel, submitL
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!form.name.trim()) {
-      setError(tr("required_name"));
+
+    const invalidField = findFirstInvalidPetField(form);
+    if (invalidField) {
+      setError(tr(errorKeyForFieldId(invalidField)));
+      focusField(invalidField);
       return;
     }
+
     setError("");
-    await onSubmit(form, photoFile);
+    clearHighlight();
+    try {
+      await onSubmit(form, photoFile);
+    } catch (err) {
+      const code = resolveErrorCode(err);
+      const fieldId = fieldIdForErrorCode(code, form);
+      if (fieldId) {
+        focusField(fieldId);
+      }
+      showErrorFrom(err);
+    }
   };
 
   const updateVaccination = (index: number, patch: Partial<Vaccination>) => {
+    clearHighlight();
     const next = [...form.vaccinations];
     next[index] = { ...next[index], ...patch };
     update("vaccinations", next);
   };
 
   const updateTreatment = (index: number, patch: Partial<Treatment>) => {
+    clearHighlight();
     const next = [...form.treatments];
     next[index] = { ...next[index], ...patch };
     update("treatments", next);
   };
 
   const updateSurgery = (index: number, patch: Partial<Surgery>) => {
+    clearHighlight();
     const next = [...form.surgeries];
     next[index] = { ...next[index], ...patch };
     update("surgeries", next);
@@ -94,7 +134,7 @@ export function PetForm({ initial, initialPhotoFile, onSubmit, onCancel, submitL
       <section className="pet-form__section card">
         <h3>{tr("section_basic")}</h3>
         <div className="pet-form__grid">
-          <FormField label={`${tr("field_name")} *`}>
+          <FormField label={`${tr("field_name")} *`} fieldId="name" highlighted={isHighlighted("name")}>
             <input value={form.name} onChange={(e) => update("name", e.target.value)} required />
           </FormField>
           <FormField label={tr("field_species")}>
@@ -113,7 +153,11 @@ export function PetForm({ initial, initialPhotoFile, onSubmit, onCancel, submitL
           <FormField label={tr("field_color")}>
             <input value={form.color} onChange={(e) => update("color", e.target.value)} />
           </FormField>
-          <FormField label={tr("field_birth_date")}>
+          <FormField
+            label={tr("field_birth_date")}
+            fieldId="birth_date"
+            highlighted={isHighlighted("birth_date")}
+          >
             <CustomDatePicker
               value={form.birth_date ?? ""}
               onChange={(v) => update("birth_date", v || null)}
@@ -181,7 +225,11 @@ export function PetForm({ initial, initialPhotoFile, onSubmit, onCancel, submitL
               <FormField label={tr("field_batch")}>
                 <input value={v.batch} onChange={(e) => updateVaccination(i, { batch: e.target.value })} />
               </FormField>
-              <FormField label={tr("field_date")}>
+              <FormField
+                label={tr("field_date")}
+                fieldId={`vaccination.date.${i}`}
+                highlighted={isHighlighted(`vaccination.date.${i}`)}
+              >
                 <CustomDatePicker
                   value={v.date}
                   onChange={(date) => updateVaccination(i, { date })}
@@ -245,7 +293,11 @@ export function PetForm({ initial, initialPhotoFile, onSubmit, onCancel, submitL
               <FormField label={tr("field_dose")}>
                 <input value={t.dose} onChange={(e) => updateTreatment(i, { dose: e.target.value })} />
               </FormField>
-              <FormField label={tr("field_date")}>
+              <FormField
+                label={tr("field_date")}
+                fieldId={`treatment.date.${i}`}
+                highlighted={isHighlighted(`treatment.date.${i}`)}
+              >
                 <CustomDatePicker
                   value={t.date}
                   onChange={(date) => updateTreatment(i, { date })}
@@ -292,7 +344,11 @@ export function PetForm({ initial, initialPhotoFile, onSubmit, onCancel, submitL
               <FormField label={tr("field_surgery_name")}>
                 <input value={s.name} onChange={(e) => updateSurgery(i, { name: e.target.value })} />
               </FormField>
-              <FormField label={tr("field_date")}>
+              <FormField
+                label={tr("field_date")}
+                fieldId={`surgery.date.${i}`}
+                highlighted={isHighlighted(`surgery.date.${i}`)}
+              >
                 <CustomDatePicker value={s.date} onChange={(date) => updateSurgery(i, { date })} />
               </FormField>
               <FormField label={tr("field_vet")}>

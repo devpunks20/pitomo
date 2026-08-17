@@ -1,4 +1,11 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from "react";
 import { useLocale } from "../../context/LocaleContext";
 import type { Locale } from "../../types";
 
@@ -22,7 +29,9 @@ function parseISO(value: string): Date | null {
   const [y, m, d] = value.slice(0, 10).split("-").map(Number);
   if (!y || !m || !d) return null;
   const dt = new Date(y, m - 1, d);
-  return Number.isNaN(dt.getTime()) ? null : dt;
+  if (Number.isNaN(dt.getTime())) return null;
+  if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return null;
+  return dt;
 }
 
 function toISO(date: Date): string {
@@ -30,6 +39,36 @@ function toISO(date: Date): string {
   const m = String(date.getMonth() + 1).padStart(2, "0");
   const d = String(date.getDate()).padStart(2, "0");
   return `${y}-${m}-${d}`;
+}
+
+function tryISO(year: number, month: number, day: number): string | null {
+  if (year < 1000 || year > 9999 || month < 1 || month > 12 || day < 1 || day > 31) return null;
+  const dt = new Date(year, month - 1, day);
+  if (dt.getFullYear() !== year || dt.getMonth() !== month - 1 || dt.getDate() !== day) return null;
+  return toISO(dt);
+}
+
+/** Parse manual input; returns "" for empty, ISO string for valid, null for invalid. */
+function parseUserDateInput(raw: string, locale: Locale): string | null {
+  const s = raw.trim();
+  if (!s) return "";
+
+  const iso = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (iso) return tryISO(Number(iso[1]), Number(iso[2]), Number(iso[3]));
+
+  const dotted = s.match(/^(\d{1,2})[./](\d{1,2})[./](\d{4})$/);
+  if (dotted) {
+    const a = Number(dotted[1]);
+    const b = Number(dotted[2]);
+    const y = Number(dotted[3]);
+    if (locale === "en") return tryISO(y, a, b);
+    return tryISO(y, b, a);
+  }
+
+  const ymd = s.match(/^(\d{4})[./](\d{1,2})[./](\d{1,2})$/);
+  if (ymd) return tryISO(Number(ymd[1]), Number(ymd[2]), Number(ymd[3]));
+
+  return null;
 }
 
 function formatDisplay(value: string, locale: Locale): string {
@@ -56,26 +95,37 @@ function buildCalendar(year: number, month: number) {
 export function CustomDatePicker({
   value,
   onChange,
-  placeholder = "—",
+  placeholder,
   disabled = false,
   className,
 }: CustomDatePickerProps) {
   const { locale, tr } = useLocale();
   const id = useId();
   const rootRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
+  const [inputText, setInputText] = useState("");
+  const [focused, setFocused] = useState(false);
 
   const parsed = parseISO(value);
   const today = new Date();
   const [viewYear, setViewYear] = useState(parsed?.getFullYear() ?? today.getFullYear());
   const [viewMonth, setViewMonth] = useState(parsed?.getMonth() ?? today.getMonth());
 
+  const inputPlaceholder = placeholder ?? tr("datepicker_placeholder");
+
+  useEffect(() => {
+    if (!focused) {
+      setInputText(value ? formatDisplay(value, locale) : "");
+    }
+  }, [value, locale, focused]);
+
   useEffect(() => {
     if (!open) return;
     const onDocClick = (e: MouseEvent) => {
       if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
     };
-    const onEsc = (e: KeyboardEvent) => {
+    const onEsc = (e: globalThis.KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
     };
     document.addEventListener("mousedown", onDocClick);
@@ -91,7 +141,7 @@ export function CustomDatePicker({
       setViewYear(parsed.getFullYear());
       setViewMonth(parsed.getMonth());
     }
-  }, [value]);
+  }, [value, parsed]);
 
   const monthLabel = useMemo(
     () =>
@@ -111,7 +161,6 @@ export function CustomDatePicker({
   }, [locale]);
 
   const cells = buildCalendar(viewYear, viewMonth);
-  const display = formatDisplay(value, locale);
 
   const prevMonth = () => {
     if (viewMonth === 0) {
@@ -136,6 +185,30 @@ export function CustomDatePicker({
     setOpen(false);
   };
 
+  const commitInput = () => {
+    const next = parseUserDateInput(inputText, locale);
+    if (next === null) {
+      setInputText(value ? formatDisplay(value, locale) : "");
+      return;
+    }
+    onChange(next);
+    setInputText(next ? formatDisplay(next, locale) : "");
+  };
+
+  const onInputKeyDown = (e: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      commitInput();
+      setOpen(false);
+      inputRef.current?.blur();
+    }
+    if (e.key === "Escape") {
+      setInputText(value ? formatDisplay(value, locale) : "");
+      setOpen(false);
+      inputRef.current?.blur();
+    }
+  };
+
   return (
     <div
       ref={rootRef}
@@ -143,23 +216,43 @@ export function CustomDatePicker({
         .filter(Boolean)
         .join(" ")}
     >
-      <button
-        type="button"
-        id={id}
-        className="custom-datepicker__trigger"
-        disabled={disabled}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        onClick={() => !disabled && setOpen((v) => !v)}
-      >
-        <span className={display ? "" : "custom-datepicker__placeholder"}>
-          {display || placeholder}
-        </span>
-        <svg className="custom-datepicker__icon" viewBox="0 0 24 24" aria-hidden="true">
-          <rect x="3" y="5" width="18" height="16" rx="2" fill="none" stroke="currentColor" strokeWidth="1.5" />
-          <path d="M3 9h18M8 3v4M16 3v4" fill="none" stroke="currentColor" strokeWidth="1.5" />
-        </svg>
-      </button>
+      <div className="custom-datepicker__control">
+        <input
+          ref={inputRef}
+          id={id}
+          type="text"
+          className="custom-datepicker__input"
+          value={inputText}
+          onChange={(e) => setInputText(e.target.value)}
+          onFocus={() => setFocused(true)}
+          onBlur={() => {
+            setFocused(false);
+            commitInput();
+          }}
+          onKeyDown={onInputKeyDown}
+          placeholder={inputPlaceholder}
+          disabled={disabled}
+          inputMode="numeric"
+          autoComplete="off"
+          aria-haspopup="dialog"
+          aria-expanded={open}
+        />
+        <button
+          type="button"
+          className="custom-datepicker__toggle"
+          disabled={disabled}
+          aria-label={tr("datepicker_open")}
+          onClick={() => {
+            if (disabled) return;
+            setOpen((v) => !v);
+          }}
+        >
+          <svg className="custom-datepicker__icon" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="16" rx="2" fill="none" stroke="currentColor" strokeWidth="1.5" />
+            <path d="M3 9h18M8 3v4M16 3v4" fill="none" stroke="currentColor" strokeWidth="1.5" />
+          </svg>
+        </button>
+      </div>
 
       {open ? (
         <div className="custom-datepicker__popup" role="dialog" aria-labelledby={id}>
@@ -209,6 +302,7 @@ export function CustomDatePicker({
               className="custom-datepicker__clear"
               onClick={() => {
                 onChange("");
+                setInputText("");
                 setOpen(false);
               }}
             >
