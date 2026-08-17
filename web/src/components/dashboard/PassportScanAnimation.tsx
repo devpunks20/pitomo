@@ -135,6 +135,17 @@ function useLottieAsset(asset: LottieAsset | null) {
   return data;
 }
 
+function ScanScenePlaceholder({ reducedMotion }: { reducedMotion: boolean | null }) {
+  return (
+    <div className="passport-scan-anim__scan-scene" aria-hidden="true">
+      <div className="passport-scan-anim__scan-doc">
+        <DocumentIcon className="passport-scan-anim__doc-icon passport-scan-anim__doc-icon--scan" />
+        {!reducedMotion ? <span className="passport-scan-anim__scan-beam" /> : null}
+      </div>
+    </div>
+  );
+}
+
 export function PassportScanAnimation({
   state,
   current = 0,
@@ -157,6 +168,10 @@ export function PassportScanAnimation({
   const lottieAsset: LottieAsset | null =
     state === "scanning" ? "dog-walking" : state === "complete" ? "scan-success" : null;
   const lottieData = useLottieAsset(lottieAsset);
+
+  useEffect(() => {
+    void loadLottieAsset("dog-walking");
+  }, []);
 
   useEffect(() => {
     if (state === "complete" && successRef.current) {
@@ -204,15 +219,20 @@ export function PassportScanAnimation({
           </div>
         ) : null}
 
-        {state === "scanning" && lottieData ? (
-          <Suspense fallback={null}>
-            <LottiePlayer
-              animationData={lottieData}
-              loop={!reducedMotion}
-              autoplay={!reducedMotion}
-              className="passport-scan-anim__lottie passport-scan-anim__lottie--scan"
-            />
-          </Suspense>
+        {state === "scanning" ? (
+          <>
+            <ScanScenePlaceholder reducedMotion={reducedMotion} />
+            {lottieData ? (
+              <Suspense fallback={null}>
+                <LottiePlayer
+                  animationData={lottieData}
+                  loop={!reducedMotion}
+                  autoplay={!reducedMotion}
+                  className="passport-scan-anim__lottie passport-scan-anim__lottie--scan"
+                />
+              </Suspense>
+            ) : null}
+          </>
         ) : null}
 
         {state === "complete" && lottieData ? (
