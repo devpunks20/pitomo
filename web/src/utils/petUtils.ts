@@ -2,6 +2,7 @@ import { apiUrl } from "../auth";
 import type { Pet, PetPayload, Surgery, Treatment, Vaccination } from "../types";
 import type { Locale } from "../types";
 import { t, type TranslationKey } from "../i18n/translations";
+import { isValidOptionalDate } from "./petFormFields";
 
 type ApiVaccination = {
   id?: number;
@@ -186,7 +187,8 @@ function parseWeight(weight: string): number | null {
 
 function toApiDate(date: string): string | null {
   if (!date.trim()) return null;
-  return dateOnly(date);
+  const normalized = dateOnly(date);
+  return isValidOptionalDate(normalized) ? normalized : null;
 }
 
 export function petToApiBody(pet: PetPayload) {
@@ -203,7 +205,7 @@ export function petToApiBody(pet: PetPayload) {
     tattoo: pet.tattoo,
     passport_number: pet.passport_number,
     vaccinations: pet.vaccinations
-      .filter((v) => v.vaccine_name || v.date || v.product)
+      .filter((v) => v.vaccine_name || v.date || v.product || v.batch || v.dose || v.vet)
       .map((v) => ({
         vaccine_name: v.vaccine_name,
         product_name: v.product,
@@ -213,7 +215,7 @@ export function petToApiBody(pet: PetPayload) {
         dose: v.dose,
       })),
     treatments: pet.treatments
-      .filter((tr) => tr.product || tr.date || tr.substance)
+      .filter((tr) => tr.product || tr.date || tr.substance || tr.type || tr.dose)
       .map((tr) => ({
         product_name: tr.product,
         active_substance: tr.substance,

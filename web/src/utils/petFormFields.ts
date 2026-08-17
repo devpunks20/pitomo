@@ -22,12 +22,6 @@ export function findFirstInvalidPetField(form: PetPayload): PetFormFieldId | nul
   if (!form.name.trim()) return "name";
   if (!isValidOptionalDate(form.birth_date)) return "birth_date";
 
-  for (let i = 0; i < form.vaccinations.length; i++) {
-    if (!isValidOptionalDate(form.vaccinations[i].date)) return `vaccination.date.${i}`;
-  }
-  for (let i = 0; i < form.treatments.length; i++) {
-    if (!isValidOptionalDate(form.treatments[i].date)) return `treatment.date.${i}`;
-  }
   for (let i = 0; i < form.surgeries.length; i++) {
     if (!isValidOptionalDate(form.surgeries[i].date)) return `surgery.date.${i}`;
   }
