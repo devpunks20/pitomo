@@ -36,7 +36,11 @@ type ScansBreakdown struct {
 }
 
 func (h *Handler) statsOverviewHandler(w http.ResponseWriter, r *http.Request) {
-	from, to := parseDateRange(r)
+	from, to, err := parseDateRange(r)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "validation_error", err.Error())
+		return
+	}
 	ctx := r.Context()
 
 	var ov StatsOverview
@@ -68,7 +72,11 @@ func (h *Handler) statsOverviewHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) statsTimeseriesHandler(w http.ResponseWriter, r *http.Request) {
-	from, to := parseDateRange(r)
+	from, to, err := parseDateRange(r)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "validation_error", err.Error())
+		return
+	}
 	if from == nil || to == nil {
 		writeJSON(w, http.StatusOK, StatsTimeseries{Points: []map[string]any{}})
 		return
@@ -144,7 +152,11 @@ ORDER BY d.bucket
 }
 
 func (h *Handler) scansBreakdownHandler(w http.ResponseWriter, r *http.Request) {
-	from, to := parseDateRange(r)
+	from, to, err := parseDateRange(r)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "validation_error", err.Error())
+		return
+	}
 	ctx := r.Context()
 	var bd ScansBreakdown
 
@@ -175,18 +187,21 @@ func (h *Handler) scansBreakdownHandler(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, http.StatusOK, bd)
 }
 
-func parseDateRange(r *http.Request) (*time.Time, *time.Time) {
+func parseDateRange(r *http.Request) (*time.Time, *time.Time, error) {
 	fromStr := r.URL.Query().Get("from")
 	toStr := r.URL.Query().Get("to")
 	if fromStr == "" || toStr == "" {
-		return nil, nil
+		return nil, nil, nil
 	}
-	fromDay, err1 := time.Parse("2006-01-02", fromStr)
-	toDay, err2 := time.Parse("2006-01-02", toStr)
-	if err1 != nil || err2 != nil {
-		return nil, nil
+	fromDay, err := time.Parse("2006-01-02", fromStr)
+	if err != nil {
+		return nil, nil, fmt.Errorf("invalid from date")
+	}
+	toDay, err := time.Parse("2006-01-02", toStr)
+	if err != nil {
+		return nil, nil, fmt.Errorf("invalid to date")
 	}
 	from := fromDay.UTC()
 	to := toDay.Add(24 * time.Hour).UTC()
-	return &from, &to
+	return &from, &to, nil
 }

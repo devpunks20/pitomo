@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	"github.com/google/uuid"
 )
 
 type sqlBuilder struct {
@@ -119,7 +121,12 @@ func parsePKValue(def *ResourceDef, raw string) (any, error) {
 	switch def.PKType {
 	case "int64":
 		return strconv.ParseInt(raw, 10, 64)
-	case "uuid", "string":
+	case "uuid":
+		if _, err := uuid.Parse(raw); err != nil {
+			return nil, newValidationError("invalid UUID")
+		}
+		return raw, nil
+	case "string":
 		return raw, nil
 	default:
 		return raw, nil

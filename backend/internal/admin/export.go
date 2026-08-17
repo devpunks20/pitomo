@@ -70,13 +70,10 @@ func cellString(v any) string {
 	if v == nil {
 		return ""
 	}
-	switch t := v.(type) {
-	case string:
-		return t
-	case []byte:
-		return string(t)
-	default:
-		b, _ := json.Marshal(t)
-		return string(b)
+	n := normalizeValue(v)
+	if s, ok := n.(string); ok {
+		return s
 	}
+	b, _ := json.Marshal(n)
+	return string(b)
 }

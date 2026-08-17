@@ -4,9 +4,6 @@ import {
   Area,
   AreaChart,
   CartesianGrid,
-  Cell,
-  Pie,
-  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -15,7 +12,7 @@ import {
 import * as api from "../api";
 import { KpiCard } from "../components/analytics/KpiCard";
 import { PeriodSelector } from "../components/analytics/PeriodSelector";
-import { ChartFrame, ChartTooltip, ExternalLegend } from "../components/charts";
+import { ChartFrame, ChartTooltip, ExternalLegend, ScanBreakdownDonut } from "../components/charts";
 import {
   chartAnimationProps,
   chartAxisTick,
@@ -25,7 +22,7 @@ import {
 } from "../design/chartTheme";
 import { usePeriod } from "../lib/hooks/usePeriod";
 import { formatNumber, inclusiveDaySpan } from "../lib/dates";
-import { scanBreakdownItems, scanStatusColor } from "../lib/scanStatus";
+import { scanBreakdownItems } from "../lib/scanStatus";
 import { useI18n } from "../i18n";
 import { useIsMobile } from "../lib/hooks/useIsMobile";
 
@@ -276,41 +273,7 @@ export default function HomePage() {
         errorMessage={scansQ.error ? (scansQ.error as Error).message : undefined}
         onRetry={() => scansQ.refetch()}
       >
-        <div className="absolute inset-0 flex flex-col md:flex-row items-center">
-          <div className="w-full md:w-1/2 h-44 md:h-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={donutData}
-                  dataKey="value"
-                  nameKey="name"
-                  innerRadius={isMobile ? 42 : 52}
-                  outerRadius={isMobile ? 68 : 82}
-                  paddingAngle={3}
-                  cornerRadius={4}
-                  {...anim}
-                >
-                  {donutData.map((d) => (
-                    <Cell
-                      key={d.status}
-                      fill={scanStatusColor(d.status)}
-                      stroke="transparent"
-                    />
-                  ))}
-                </Pie>
-                <Tooltip content={<ChartTooltip valueFormatter={(v) => formatNumber(Number(v))} />} />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
-          <ExternalLegend
-            className="md:hidden justify-center px-2 pb-1"
-            items={donutData.map((d) => ({
-              name: d.name,
-              color: scanStatusColor(d.status),
-              value: formatNumber(d.value),
-            }))}
-          />
-        </div>
+        {breakdown && <ScanBreakdownDonut breakdown={breakdown} t={t} isMobile={isMobile} />}
       </ChartFrame>
     </div>
   );

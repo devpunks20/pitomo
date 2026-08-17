@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -58,6 +59,9 @@ func (h *Handler) listHandler(w http.ResponseWriter, r *http.Request) {
 		writeDetail(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	if rows == nil {
+		rows = []map[string]any{}
+	}
 	writeJSON(w, http.StatusOK, ListResponse{Count: count, Results: rows})
 }
 
@@ -74,7 +78,7 @@ func (h *Handler) detailHandler(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusNotFound, "not_found", "record not found")
 			return
 		}
-		writeDetail(w, http.StatusInternalServerError, err.Error())
+		writeQueryError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, row)
@@ -537,8 +541,18 @@ func normalizeValue(v any) any {
 	switch t := v.(type) {
 	case nil:
 		return nil
+	case uuid.UUID:
+		return t.String()
 	case []byte:
+		if u, err := uuid.FromBytes(t); err == nil && len(t) == 16 {
+			return u.String()
+		}
 		return string(t)
+	case [16]byte:
+		if u, err := uuid.FromBytes(t[:]); err == nil {
+			return u.String()
+		}
+		return fmt.Sprintf("%x", t)
 	case time.Time:
 		return t.UTC().Format(time.RFC3339Nano)
 	default:
