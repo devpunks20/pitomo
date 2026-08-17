@@ -96,7 +96,8 @@ type OCRSettingsResponse struct {
 		Model   string `json:"model"`
 	} `json:"ollama"`
 	PaddleOCR struct {
-		Enabled bool `json:"enabled"`
+		Enabled bool   `json:"enabled"`
+		BaseURL string `json:"base_url"`
 	} `json:"paddleocr"`
 }
 

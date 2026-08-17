@@ -42,13 +42,18 @@ func resolveOCRConfig(cfg *config.Config, api *client.Client) ocr.ProviderConfig
 		log.Printf("ocr settings from API unavailable, using env fallback: %v", err)
 		return fallback
 	}
+	paddleBaseURL := settings.PaddleOCR.BaseURL
+	if paddleBaseURL == "" {
+		paddleBaseURL = cfg.PaddleOCRBaseURL
+	}
 	return ocr.ProviderConfig{
-		ActiveProvider: settings.ActiveProvider,
-		OpenAIAPIKey:   settings.OpenAI.APIKey,
-		OpenAIBaseURL:  cfg.OpenAIBaseURL,
-		OpenAIModel:    settings.OpenAI.Model,
-		OllamaBaseURL:  settings.Ollama.BaseURL,
-		OllamaModel:    settings.Ollama.Model,
+		ActiveProvider:   settings.ActiveProvider,
+		OpenAIAPIKey:     settings.OpenAI.APIKey,
+		OpenAIBaseURL:    cfg.OpenAIBaseURL,
+		OpenAIModel:      settings.OpenAI.Model,
+		OllamaBaseURL:    settings.Ollama.BaseURL,
+		OllamaModel:      settings.Ollama.Model,
+		PaddleOCRBaseURL: paddleBaseURL,
 	}
 }
 

@@ -8,6 +8,7 @@
 pitomo/
 ├── backend/          # Go API (chi, JWT, Telegram auth, PostgreSQL)
 ├── worker/           # Go worker (passport OCR via OpenAI Vision)
+├── paddleocr-service/ # Python FastAPI + RapidOCR (CPU OCR microservice)
 ├── web/              # React + Vite landing
 ├── nginx-app/        # Internal reverse proxy (pitomo.go-rshok.ru)
 ├── .envs/            # Environment files
@@ -76,9 +77,10 @@ DOCKERHUB_USERNAME=you IMAGE_TAG=latest docker compose -f docker-compose.deploy.
 DOCKERHUB_USERNAME=you IMAGE_TAG=latest docker compose -f docker-compose.deploy.yml up -d
 ```
 
-CI/CD (`.github/workflows/deploy.yml`) при изменениях в `worker/**`, `docker-compose.deploy.yml` или `deploy.yml`:
+CI/CD (`.github/workflows/deploy.yml`) при изменениях в `worker/**`, `paddleocr-service/**`, `docker-compose.deploy.yml` или `deploy.yml`:
+- собирает и пушит `pitomo-paddleocr` в Docker Hub;
 - подтягивает `ollama/ollama:latest` (без сборки);
-- поднимает `pitomo-ollama` перед `pitomo-worker`;
+- поднимает `pitomo-ollama` и `pitomo-paddleocr` перед `pitomo-worker`;
 - после healthcheck загружает модель `qwen2.5vl:3b`, если её ещё нет в volume.
 
 ## Ollama (локальный OCR)
@@ -119,6 +121,41 @@ curl -s http://pitomo-ollama:11434/api/tags
 
 Для локальной разработки без Docker-сервиса укажите `http://localhost:11434`.
 
+## PaddleOCR / RapidOCR (локальный OCR)
+
+Сервис `pitomo-paddleocr` — CPU-only OCR через RapidOCR (ONNX Runtime). Легче полного PaddlePaddle; подходит для RP01 без GPU.
+
+| Параметр | Значение |
+|----------|----------|
+| Service | `pitomo-paddleocr` |
+| Container | `pitomo_paddleocr` |
+| Base URL (по умолчанию) | `http://pitomo-paddleocr:8080` |
+| Ресурсы (compose) | 3 GB RAM, 3 CPU |
+| Volume | `.docker-volumes/paddleocr` → `/data` (кэш моделей) |
+
+ONNX-модели загружаются при **сборке образа** и кэшируются в volume (`HOME=/data`).
+
+### API
+
+```bash
+# Health
+curl http://pitomo-paddleocr:8080/health
+
+# OCR (multipart)
+curl -F "file=@passport.jpg" http://pitomo-paddleocr:8080/ocr
+```
+
+Ответ: `{ "text": "...", "blocks": [{ "text", "confidence", "box" }], "language": null }`.
+
+### Настройки в админке
+
+1. Откройте **Настройки ИИ / OCR**.
+2. Включите провайдер **PaddleOCR / RapidOCR**.
+3. Убедитесь, что **Базовый URL** = `http://pitomo-paddleocr:8080` (дефолт после миграции 018).
+4. Сохраните — worker отправит изображение в сервис и положит распознанный текст в `raw_notes`.
+
+Подробнее: `paddleocr-service/README.md`.
+
 ## Контейнеры
 
 | Service | Container |
@@ -128,4 +165,5 @@ curl -s http://pitomo-ollama:11434/api/tags
 | pitomo-worker | pitomo_worker |
 | pitomo-nginx | pitomo_nginx |
 | pitomo-ollama | pitomo_ollama |
+| pitomo-paddleocr | pitomo_paddleocr |
 | db | pitomo_db |

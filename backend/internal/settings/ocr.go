@@ -33,6 +33,7 @@ var OllamaModels = []string{
 
 const DefaultOllamaModel = "qwen2.5vl:3b"
 const DefaultOllamaBaseURL = "http://pitomo-ollama:11434"
+const DefaultPaddleOCRBaseURL = "http://pitomo-paddleocr:8080"
 const DefaultOpenAIModel = "gpt-4o-mini"
 
 type OpenAIConfig struct {
@@ -48,7 +49,8 @@ type OllamaConfig struct {
 }
 
 type PaddleOCRConfig struct {
-	Enabled bool `json:"enabled"`
+	Enabled bool   `json:"enabled"`
+	BaseURL string `json:"base_url"`
 }
 
 type OCRSettings struct {
@@ -70,7 +72,10 @@ func DefaultOCRSettings() OCRSettings {
 			BaseURL: DefaultOllamaBaseURL,
 			Model:   DefaultOllamaModel,
 		},
-		PaddleOCR: PaddleOCRConfig{Enabled: false},
+		PaddleOCR: PaddleOCRConfig{
+			Enabled: false,
+			BaseURL: DefaultPaddleOCRBaseURL,
+		},
 	}
 }
 
@@ -148,6 +153,9 @@ func normalizeOCR(cfg *OCRSettings) {
 	}
 	if cfg.Ollama.Model == "" {
 		cfg.Ollama.Model = DefaultOllamaModel
+	}
+	if cfg.PaddleOCR.BaseURL == "" {
+		cfg.PaddleOCR.BaseURL = DefaultPaddleOCRBaseURL
 	}
 }
 

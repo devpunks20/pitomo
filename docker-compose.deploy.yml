@@ -9,6 +9,8 @@
 #
 # Ollama model (first deploy or after volume reset):
 #   docker exec pitomo_ollama ollama pull qwen2.5vl:3b
+#
+# PaddleOCR models are baked into pitomo-paddleocr image; /data volume caches runtime files.
 
 name: pitomo
 
@@ -50,6 +52,23 @@ services:
       retries: 5
       start_period: 60s
 
+  pitomo-paddleocr:
+    image: ${DOCKERHUB_USERNAME}/pitomo-paddleocr:${IMAGE_TAG:-latest}
+    container_name: pitomo_paddleocr
+    environment:
+      HOME: /data
+    volumes:
+      - ./.docker-volumes/paddleocr:/data
+    mem_limit: 3g
+    cpus: 3
+    restart: always
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+
   pitomo-worker:
     image: ${DOCKERHUB_USERNAME}/pitomo-worker:${IMAGE_TAG:-latest}
     container_name: pitomo_worker
@@ -60,6 +79,8 @@ services:
       pitomo-api:
         condition: service_healthy
       pitomo-ollama:
+        condition: service_healthy
+      pitomo-paddleocr:
         condition: service_healthy
     restart: always
     security_opt:

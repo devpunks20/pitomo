@@ -28,6 +28,7 @@ jobs:
       admin: ${{ steps.resolve.outputs.admin }}
       nginx: ${{ steps.resolve.outputs.nginx }}
       ollama: ${{ steps.resolve.outputs.ollama }}
+      paddleocr: ${{ steps.resolve.outputs.paddleocr }}
       any: ${{ steps.resolve.outputs.any }}
       services: ${{ steps.resolve.outputs.services }}
     steps:
@@ -47,6 +48,8 @@ jobs:
               - 'admin/**'
             nginx:
               - 'nginx-app/**'
+            paddleocr:
+              - 'paddleocr-service/**'
             deploy_meta:
               - 'docker-compose.deploy.yml'
               - 'docker-compose.db.yml'
@@ -61,6 +64,7 @@ jobs:
           FILTER_WEB: ${{ steps.filter.outputs.web }}
           FILTER_ADMIN: ${{ steps.filter.outputs.admin }}
           FILTER_NGINX: ${{ steps.filter.outputs.nginx }}
+          FILTER_PADDLEOCR: ${{ steps.filter.outputs.paddleocr }}
           FILTER_META: ${{ steps.filter.outputs.deploy_meta }}
         run: |
           set -euo pipefail
@@ -75,6 +79,7 @@ jobs:
           admin=false
           nginx=false
           ollama=false
+          paddleocr=false
 
           if [ "$force" = true ]; then
             api=true
@@ -83,22 +88,26 @@ jobs:
             admin=true
             nginx=true
             ollama=true
+            paddleocr=true
           else
             [ "${FILTER_API}" = "true" ] && api=true
             [ "${FILTER_WORKER}" = "true" ] && worker=true
             [ "${FILTER_WEB}" = "true" ] && web=true
             [ "${FILTER_ADMIN}" = "true" ] && admin=true
+            [ "${FILTER_PADDLEOCR}" = "true" ] && paddleocr=true
             if [ "$api" = true ] || [ "$worker" = true ] || [ "$web" = true ] || [ "$admin" = true ] || [ "${FILTER_NGINX}" = "true" ]; then
               nginx=true
             fi
             if [ "$worker" = true ] || [ "${FILTER_META}" = "true" ]; then
               ollama=true
+              paddleocr=true
             fi
           fi
 
           services=()
           [ "$api" = true ] && services+=(pitomo-api)
           [ "$ollama" = true ] && services+=(pitomo-ollama)
+          [ "$paddleocr" = true ] && services+=(pitomo-paddleocr)
           [ "$worker" = true ] && services+=(pitomo-worker)
           [ "$web" = true ] && services+=(pitomo-web)
           [ "$admin" = true ] && services+=(pitomo-admin)
@@ -116,11 +125,12 @@ jobs:
             echo "admin=${admin}"
             echo "nginx=${nginx}"
             echo "ollama=${ollama}"
+            echo "paddleocr=${paddleocr}"
             echo "any=${any}"
             echo "services=${services[*]}"
           } >> "$GITHUB_OUTPUT"
 
-          echo "Build plan: api=${api} worker=${worker} web=${web} admin=${admin} nginx=${nginx} ollama=${ollama}"
+          echo "Build plan: api=${api} worker=${worker} web=${web} admin=${admin} nginx=${nginx} ollama=${ollama} paddleocr=${paddleocr}"
           echo "Deploy services: ${services[*]:-none}"
 
   build-api:
@@ -409,9 +419,59 @@ jobs:
           done
           exit 1
 
+  build-paddleocr:
+    name: build paddleocr
+    needs: changes
+    if: needs.changes.outputs.paddleocr == 'true'
+    runs-on: ubuntu-latest
+    env:
+      IMAGE_TAG: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk space
+        uses: jlumbroso/free-disk-space@v1.3.1
+        with:
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: true
+      - uses: docker/setup-buildx-action@v4
+      - name: Login to Docker Hub (retry)
+        env:
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          sleep $((RANDOM % 15))
+          for i in 1 2 3 4 5 6; do
+            if printf '%s\n' "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin; then
+              exit 0
+            fi
+            echo "docker login failed (attempt $i), backing off..."
+            sleep $((i * 8))
+          done
+          echo "docker login failed after retries"
+          exit 1
+      - name: Build and push
+        run: |
+          set -euo pipefail
+          for i in 1 2 3 4; do
+            if docker buildx build --push \
+              --tag "${DOCKERHUB_USERNAME}/pitomo-paddleocr:${IMAGE_TAG}" \
+              --tag "${DOCKERHUB_USERNAME}/pitomo-paddleocr:latest" \
+              --file paddleocr-service/Dockerfile \
+              paddleocr-service; then
+              exit 0
+            fi
+            echo "build/push failed (attempt $i), retrying..."
+            sleep $((i * 10))
+          done
+          exit 1
+
   deploy:
     name: deploy
-    needs: [changes, build-api, build-worker, build-web, build-admin, build-nginx]
+    needs: [changes, build-api, build-worker, build-web, build-admin, build-nginx, build-paddleocr]
     if: |
       always() &&
       needs.changes.result == 'success' &&
@@ -420,7 +480,8 @@ jobs:
       (needs.build-worker.result == 'success' || needs.build-worker.result == 'skipped') &&
       (needs.build-web.result == 'success' || needs.build-web.result == 'skipped') &&
       (needs.build-admin.result == 'success' || needs.build-admin.result == 'skipped') &&
-      (needs.build-nginx.result == 'success' || needs.build-nginx.result == 'skipped')
+      (needs.build-nginx.result == 'success' || needs.build-nginx.result == 'skipped') &&
+      (needs.build-paddleocr.result == 'success' || needs.build-paddleocr.result == 'skipped')
     runs-on: ubuntu-latest
     env:
       DEPLOY_TAG: latest
@@ -449,6 +510,7 @@ jobs:
               '${DEPLOY_PATH}/.docker-volumes/uploads' \
               '${DEPLOY_PATH}/.docker-volumes/passport_scans' \
               '${DEPLOY_PATH}/.docker-volumes/ollama' \
+              '${DEPLOY_PATH}/.docker-volumes/paddleocr' \
               '${DEPLOY_PATH}/.docker-volumes/postgres_data' && \
               chown -R 1000:1000 \
                 '${DEPLOY_PATH}/.docker-volumes/uploads' \
@@ -536,6 +598,22 @@ jobs:
                  docker exec pitomo_ollama ollama pull qwen2.5vl:3b
                else
                  echo 'Ollama model qwen2.5vl:3b already present'
+               fi
+             fi
+
+             if has pitomo-paddleocr; then
+               replace pitomo-paddleocr pitomo_paddleocr
+               for i in \$(seq 1 40); do
+                 status=\$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}unhealthy{{end}}' pitomo_paddleocr 2>/dev/null || echo missing)
+                 echo \"paddleocr health: \$status (\$i)\"
+                 [ \"\$status\" = healthy ] && break
+                 sleep 3
+               done
+               status=\$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}unhealthy{{end}}' pitomo_paddleocr 2>/dev/null || echo missing)
+               if [ \"\$status\" != healthy ]; then
+                 echo 'PaddleOCR failed to become healthy; recent logs:'
+                 docker logs --tail 120 pitomo_paddleocr || true
+                 exit 1
                fi
              fi
 

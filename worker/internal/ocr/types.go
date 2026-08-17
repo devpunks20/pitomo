@@ -12,14 +12,30 @@ type Provider interface {
 	ExtractPassport(imagePath string) (*ExtractionResult, error)
 }
 
+const DefaultPaddleOCRBaseURL = "http://pitomo-paddleocr:8080"
+
+// PaddleOCRBlock is a single text region from the PaddleOCR service.
+type PaddleOCRBlock struct {
+	Text       string    `json:"text"`
+	Confidence float64   `json:"confidence"`
+	Box        [4]float64 `json:"box"` // x1, y1, x2, y2
+}
+
+// PaddleOCRResponse is returned by POST /ocr on the PaddleOCR microservice.
+type PaddleOCRResponse struct {
+	Text   string           `json:"text"`
+	Blocks []PaddleOCRBlock `json:"blocks"`
+}
+
 // ProviderConfig holds runtime OCR provider settings (from internal API or env fallback).
 type ProviderConfig struct {
-	ActiveProvider string
-	OpenAIAPIKey   string
-	OpenAIBaseURL  string
-	OpenAIModel    string
-	OllamaBaseURL  string
-	OllamaModel    string
+	ActiveProvider   string
+	OpenAIAPIKey     string
+	OpenAIBaseURL    string
+	OpenAIModel      string
+	OllamaBaseURL    string
+	OllamaModel      string
+	PaddleOCRBaseURL string
 }
 
 func emptyResult(note string) *ExtractionResult {

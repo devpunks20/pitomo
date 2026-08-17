@@ -104,6 +104,7 @@ export interface OllamaOCRConfig {
 
 export interface PaddleOCRConfig {
   enabled: boolean;
+  base_url: string;
 }
 
 export interface OCRSettings {

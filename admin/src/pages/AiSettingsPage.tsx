@@ -9,6 +9,7 @@ import { useI18n } from "../i18n";
 import type { OCRProvider, OCRSettings } from "../types";
 
 const DEFAULT_OLLAMA_BASE_URL = "http://pitomo-ollama:11434";
+const DEFAULT_PADDLEOCR_BASE_URL = "http://pitomo-paddleocr:8080";
 
 /** OpenAI vision models, cheapest → most expensive. IDs must match backend OpenAIModels. */
 const OPENAI_MODEL_IDS = [
@@ -61,6 +62,7 @@ function settingsFromServer(data: OCRSettings): OCRSettings {
     },
     paddleocr: {
       enabled: data.paddleocr.enabled,
+      base_url: data.paddleocr.base_url || DEFAULT_PADDLEOCR_BASE_URL,
     },
   };
 }
@@ -396,6 +398,29 @@ export default function AiSettingsPage() {
             />
           </div>
           <p className="provider-hint">{t("ai_settings.paddleocr_hint")}</p>
+
+          <div className="provider-form">
+            <div className="provider-field">
+              <label htmlFor="paddleocr-url">{t("ai_settings.base_url")}</label>
+              <input
+                id="paddleocr-url"
+                className="input-field !min-h-[2.35rem] !py-2"
+                value={draft.paddleocr.base_url}
+                placeholder={DEFAULT_PADDLEOCR_BASE_URL}
+                autoComplete="off"
+                spellCheck={false}
+                onChange={(e) => {
+                  setDraft({
+                    ...draft,
+                    paddleocr: { ...draft.paddleocr, base_url: e.target.value },
+                  });
+                  setDirty(true);
+                }}
+              />
+              <p className="provider-field-hint">{t("ai_settings.paddleocr_base_url_hint")}</p>
+            </div>
+          </div>
+
           <p className="text-xs text-[var(--color-muted)]">{t("ai_settings.paddleocr_note")}</p>
         </section>
       </div>

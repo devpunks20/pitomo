@@ -84,4 +84,15 @@ func TestDefaultOCRSettings(t *testing.T) {
 	if cfg.Ollama.BaseURL != DefaultOllamaBaseURL {
 		t.Fatalf("default ollama base_url = %q", cfg.Ollama.BaseURL)
 	}
+	if cfg.PaddleOCR.BaseURL != DefaultPaddleOCRBaseURL {
+		t.Fatalf("default paddleocr base_url = %q", cfg.PaddleOCR.BaseURL)
+	}
+}
+
+func TestNormalizeOCRPaddleOCRBaseURL(t *testing.T) {
+	cfg := OCRSettings{ActiveProvider: "paddleocr"}
+	normalizeOCR(&cfg)
+	if cfg.PaddleOCR.BaseURL != DefaultPaddleOCRBaseURL {
+		t.Fatalf("normalized paddleocr base_url = %q", cfg.PaddleOCR.BaseURL)
+	}
 }

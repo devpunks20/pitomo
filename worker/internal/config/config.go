@@ -19,6 +19,7 @@ type Config struct {
 	OpenAIVisionModel   string
 	OllamaBaseURL       string
 	OllamaModel         string
+	PaddleOCRBaseURL    string
 	VisionProvider      string
 	LogLevel            string
 }
@@ -37,6 +38,7 @@ func Load() *Config {
 		OpenAIVisionModel:   getEnv("OPENAI_VISION_MODEL", "gpt-4o-mini"),
 		OllamaBaseURL:       getEnv("OLLAMA_BASE_URL", "http://pitomo-ollama:11434"),
 		OllamaModel:         getEnv("OLLAMA_MODEL", "qwen2.5vl:3b"),
+		PaddleOCRBaseURL:    getEnv("PADDLEOCR_BASE_URL", "http://pitomo-paddleocr:8080"),
 		VisionProvider:      getEnv("VISION_PROVIDER", "openai"),
 		LogLevel:            getEnv("LOG_LEVEL", "info"),
 	}
@@ -49,8 +51,9 @@ func (c *Config) OCRProviderConfig() ocr.ProviderConfig {
 		OpenAIAPIKey:   c.OpenAIAPIKey,
 		OpenAIBaseURL:  c.OpenAIBaseURL,
 		OpenAIModel:    c.OpenAIVisionModel,
-		OllamaBaseURL:  c.OllamaBaseURL,
-		OllamaModel:    c.OllamaModel,
+		OllamaBaseURL:    c.OllamaBaseURL,
+		OllamaModel:      c.OllamaModel,
+		PaddleOCRBaseURL: c.PaddleOCRBaseURL,
 	}
 }
 
