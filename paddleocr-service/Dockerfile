@@ -1,14 +1,17 @@
 # syntax=docker/dockerfile:1.4
 FROM python:3.11-slim
 
+# libgl1 + libglib2.0-0: required by opencv-python-headless on Debian slim.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    libgomp1 curl \
+    libgomp1 curl libgl1 libglib2.0-0 \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# Install RapidOCR without pulling opencv-python (GUI build needs libxcb).
+RUN pip install --no-cache-dir -r requirements.txt \
+    && pip install --no-cache-dir --no-deps rapidocr-onnxruntime==1.4.4
 
 COPY app ./app
 

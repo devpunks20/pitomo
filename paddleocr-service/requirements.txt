@@ -1,6 +1,13 @@
 fastapi==0.115.6
 uvicorn[standard]==0.32.1
 python-multipart==0.0.20
-rapidocr-onnxruntime==1.4.4
 onnxruntime==1.20.1
 Pillow==11.0.0
+# Headless OpenCV — no libxcb/X11 (required for slim Docker images).
+opencv-python-headless==4.10.0.84
+numpy>=1.19.5,<3.0.0
+pyclipper>=1.2.0
+Shapely>=1.7.1,!=2.0.4
+PyYAML
+tqdm
+six>=1.15.0
