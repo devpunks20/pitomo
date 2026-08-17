@@ -35,7 +35,7 @@ func Load() *Config {
 		OpenAIAPIKey:        getEnv("OPENAI_API_KEY", ""),
 		OpenAIBaseURL:       getEnv("OPENAI_BASE_URL", "https://api.openai.com/v1"),
 		OpenAIVisionModel:   getEnv("OPENAI_VISION_MODEL", "gpt-4o-mini"),
-		OllamaBaseURL:       getEnv("OLLAMA_BASE_URL", "http://localhost:11434"),
+		OllamaBaseURL:       getEnv("OLLAMA_BASE_URL", "http://pitomo-ollama:11434"),
 		OllamaModel:         getEnv("OLLAMA_MODEL", "qwen2.5vl:3b"),
 		VisionProvider:      getEnv("VISION_PROVIDER", "openai"),
 		LogLevel:            getEnv("LOG_LEVEL", "info"),

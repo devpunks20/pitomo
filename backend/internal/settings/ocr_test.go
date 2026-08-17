@@ -50,6 +50,20 @@ func TestValidateOCRInvalidModel(t *testing.T) {
 	}
 }
 
+func TestValidateOCRInvalidOllamaModel(t *testing.T) {
+	cfg := OCRSettings{ActiveProvider: "ollama", Ollama: OllamaConfig{Model: "unknown-model"}}
+	if err := validateOCR(&cfg); err == nil {
+		t.Fatal("expected error for invalid ollama model")
+	}
+}
+
+func TestValidateOCRValidOllamaModel(t *testing.T) {
+	cfg := OCRSettings{ActiveProvider: "ollama", Ollama: OllamaConfig{Model: DefaultOllamaModel}}
+	if err := validateOCR(&cfg); err != nil {
+		t.Fatalf("expected valid ollama model: %v", err)
+	}
+}
+
 func TestMergeOCRUpdatePreservesKey(t *testing.T) {
 	current := OCRSettings{OpenAI: OpenAIConfig{APIKey: "sk-secret-key-9999"}}
 	update := OCRSettings{OpenAI: OpenAIConfig{APIKey: MaskAPIKey("sk-secret-key-9999")}}
@@ -66,5 +80,8 @@ func TestDefaultOCRSettings(t *testing.T) {
 	}
 	if cfg.Ollama.Model != DefaultOllamaModel {
 		t.Fatalf("default ollama model = %q", cfg.Ollama.Model)
+	}
+	if cfg.Ollama.BaseURL != DefaultOllamaBaseURL {
+		t.Fatalf("default ollama base_url = %q", cfg.Ollama.BaseURL)
 	}
 }

@@ -360,9 +360,10 @@ h3,
 }
 
 .admin-select-value {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 0.5rem;
+  width: 100%;
   max-width: 100%;
   overflow: hidden;
   line-height: 1.25;
@@ -422,6 +423,19 @@ h3,
   text-overflow: ellipsis;
 }
 
+.admin-select-option-hint {
+  flex-shrink: 0;
+  margin-left: auto;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  color: var(--ink-muted);
+  letter-spacing: 0.01em;
+}
+
+.admin-select-value .admin-select-option-hint {
+  font-size: 0.72rem;
+}
+
 .admin-select-option-free {
   flex-shrink: 0;
   font-size: 0.6875rem;
@@ -439,6 +453,15 @@ h3,
   background: color-mix(in srgb, var(--brand) 28%, var(--bg-2));
   color: var(--brand-ink, var(--ink));
   font-weight: 500;
+}
+
+.admin-select-option.is-active:not(.is-selected) {
+  background: color-mix(in srgb, var(--brand) 12%, var(--bg-2));
+}
+
+.admin-select-wrap--block {
+  display: flex;
+  width: 100%;
 }
 
 .admin-select-option.is-disabled {

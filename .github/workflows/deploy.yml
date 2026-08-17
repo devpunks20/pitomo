@@ -27,6 +27,7 @@ jobs:
       web: ${{ steps.resolve.outputs.web }}
       admin: ${{ steps.resolve.outputs.admin }}
       nginx: ${{ steps.resolve.outputs.nginx }}
+      ollama: ${{ steps.resolve.outputs.ollama }}
       any: ${{ steps.resolve.outputs.any }}
       services: ${{ steps.resolve.outputs.services }}
     steps:
@@ -73,6 +74,7 @@ jobs:
           web=false
           admin=false
           nginx=false
+          ollama=false
 
           if [ "$force" = true ]; then
             api=true
@@ -80,6 +82,7 @@ jobs:
             web=true
             admin=true
             nginx=true
+            ollama=true
           else
             [ "${FILTER_API}" = "true" ] && api=true
             [ "${FILTER_WORKER}" = "true" ] && worker=true
@@ -88,10 +91,14 @@ jobs:
             if [ "$api" = true ] || [ "$worker" = true ] || [ "$web" = true ] || [ "$admin" = true ] || [ "${FILTER_NGINX}" = "true" ]; then
               nginx=true
             fi
+            if [ "$worker" = true ] || [ "${FILTER_META}" = "true" ]; then
+              ollama=true
+            fi
           fi
 
           services=()
           [ "$api" = true ] && services+=(pitomo-api)
+          [ "$ollama" = true ] && services+=(pitomo-ollama)
           [ "$worker" = true ] && services+=(pitomo-worker)
           [ "$web" = true ] && services+=(pitomo-web)
           [ "$admin" = true ] && services+=(pitomo-admin)
@@ -108,11 +115,12 @@ jobs:
             echo "web=${web}"
             echo "admin=${admin}"
             echo "nginx=${nginx}"
+            echo "ollama=${ollama}"
             echo "any=${any}"
             echo "services=${services[*]}"
           } >> "$GITHUB_OUTPUT"
 
-          echo "Build plan: api=${api} worker=${worker} web=${web} admin=${admin} nginx=${nginx}"
+          echo "Build plan: api=${api} worker=${worker} web=${web} admin=${admin} nginx=${nginx} ollama=${ollama}"
           echo "Deploy services: ${services[*]:-none}"
 
   build-api:
@@ -440,6 +448,7 @@ jobs:
             "${SSH_USER}@${SSH_HOST}" "mkdir -p '${DEPLOY_PATH}/.envs' \
               '${DEPLOY_PATH}/.docker-volumes/uploads' \
               '${DEPLOY_PATH}/.docker-volumes/passport_scans' \
+              '${DEPLOY_PATH}/.docker-volumes/ollama' \
               '${DEPLOY_PATH}/.docker-volumes/postgres_data' && \
               chown -R 1000:1000 \
                 '${DEPLOY_PATH}/.docker-volumes/uploads' \
@@ -505,6 +514,28 @@ jobs:
                  echo 'API failed to become healthy; recent logs:'
                  docker logs --tail 120 pitomo_api || true
                  exit 1
+               fi
+             fi
+
+             if has pitomo-ollama; then
+               replace pitomo-ollama pitomo_ollama
+               for i in \$(seq 1 40); do
+                 status=\$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}unhealthy{{end}}' pitomo_ollama 2>/dev/null || echo missing)
+                 echo \"ollama health: \$status (\$i)\"
+                 [ \"\$status\" = healthy ] && break
+                 sleep 3
+               done
+               status=\$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}unhealthy{{end}}' pitomo_ollama 2>/dev/null || echo missing)
+               if [ \"\$status\" != healthy ]; then
+                 echo 'Ollama failed to become healthy; recent logs:'
+                 docker logs --tail 120 pitomo_ollama || true
+                 exit 1
+               fi
+               if ! docker exec pitomo_ollama ollama list 2>/dev/null | grep -q 'qwen2.5vl:3b'; then
+                 echo 'Pulling default Ollama vision model qwen2.5vl:3b'
+                 docker exec pitomo_ollama ollama pull qwen2.5vl:3b
+               else
+                 echo 'Ollama model qwen2.5vl:3b already present'
                fi
              fi
 

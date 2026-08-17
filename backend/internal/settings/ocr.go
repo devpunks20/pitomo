@@ -13,17 +13,26 @@ import (
 
 const OCRSettingsKey = "ocr"
 
-// OpenAIModels lists vision-capable models from most capable/expensive to cheapest.
+// OpenAIModels lists vision-capable models from cheapest to most expensive.
 var OpenAIModels = []string{
-	"gpt-4o",
 	"gpt-4o-mini",
 	"gpt-4.1-mini",
-	"gpt-4.1-nano",
+	"gpt-4o",
 	"gpt-4.1",
+	"gpt-5.4",
+}
+
+// OllamaModels lists vision-capable models for local passport OCR (smallest first).
+var OllamaModels = []string{
+	"qwen2.5vl:3b",
+	"qwen2.5vl:7b",
+	"llava:7b",
+	"minicpm-v",
+	"llava:latest",
 }
 
 const DefaultOllamaModel = "qwen2.5vl:3b"
-const DefaultOllamaBaseURL = "http://localhost:11434"
+const DefaultOllamaBaseURL = "http://pitomo-ollama:11434"
 const DefaultOpenAIModel = "gpt-4o-mini"
 
 type OpenAIConfig struct {
@@ -152,11 +161,23 @@ func validateOCR(cfg *OCRSettings) error {
 	if cfg.OpenAI.Model != "" && !isValidOpenAIModel(cfg.OpenAI.Model) {
 		return fmt.Errorf("invalid openai model: %s", cfg.OpenAI.Model)
 	}
+	if cfg.Ollama.Model != "" && !isValidOllamaModel(cfg.Ollama.Model) {
+		return fmt.Errorf("invalid ollama model: %s", cfg.Ollama.Model)
+	}
 	return nil
 }
 
 func isValidOpenAIModel(model string) bool {
 	for _, m := range OpenAIModels {
+		if m == model {
+			return true
+		}
+	}
+	return false
+}
+
+func isValidOllamaModel(model string) bool {
+	for _, m := range OllamaModels {
 		if m == model {
 			return true
 		}

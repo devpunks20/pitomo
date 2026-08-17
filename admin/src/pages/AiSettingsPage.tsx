@@ -2,17 +2,42 @@ import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bot, Cpu, Eye, EyeOff, ScanLine } from "lucide-react";
 import * as api from "../api";
+import { Select, type SelectOption } from "../components/ui/Select";
 import { ToggleSwitch } from "../components/ui/ToggleSwitch";
 import { useToast } from "../context/ToastContext";
 import { useI18n } from "../i18n";
 import type { OCRProvider, OCRSettings } from "../types";
 
-const OPENAI_MODELS = [
-  { value: "gpt-4o", label: "GPT-4o", hint: "дороже" },
-  { value: "gpt-4.1", label: "GPT-4.1", hint: "дороже" },
-  { value: "gpt-4o-mini", label: "GPT-4o mini", hint: "средний" },
-  { value: "gpt-4.1-mini", label: "GPT-4.1 mini", hint: "дешевле" },
-  { value: "gpt-4.1-nano", label: "GPT-4.1 nano", hint: "самый дешёвый" },
+const DEFAULT_OLLAMA_BASE_URL = "http://pitomo-ollama:11434";
+
+/** OpenAI vision models, cheapest → most expensive. IDs must match backend OpenAIModels. */
+const OPENAI_MODEL_IDS = [
+  "gpt-4o-mini",
+  "gpt-4.1-mini",
+  "gpt-4o",
+  "gpt-4.1",
+  "gpt-5.4",
+] as const;
+
+type OpenAIModelId = (typeof OPENAI_MODEL_IDS)[number];
+
+const OPENAI_MODEL_I18N: Record<
+  OpenAIModelId,
+  { label: string; cost: string }
+> = {
+  "gpt-4o-mini": { label: "ai_settings.model_gpt_4o_mini", cost: "ai_settings.cost_cheapest" },
+  "gpt-4.1-mini": { label: "ai_settings.model_gpt_4_1_mini", cost: "ai_settings.cost_cheaper" },
+  "gpt-4o": { label: "ai_settings.model_gpt_4o", cost: "ai_settings.cost_medium" },
+  "gpt-4.1": { label: "ai_settings.model_gpt_4_1", cost: "ai_settings.cost_expensive" },
+  "gpt-5.4": { label: "ai_settings.model_gpt_5_4", cost: "ai_settings.cost_most_expensive" },
+};
+
+const OLLAMA_MODELS = [
+  { value: "qwen2.5vl:3b", label: "Qwen2.5-VL 3B", hintKey: "ai_settings.ollama_model_qwen3b" },
+  { value: "qwen2.5vl:7b", label: "Qwen2.5-VL 7B", hintKey: "ai_settings.ollama_model_qwen7b" },
+  { value: "llava:7b", label: "LLaVA 7B", hintKey: "ai_settings.ollama_model_llava7b" },
+  { value: "minicpm-v", label: "MiniCPM-V", hintKey: "ai_settings.ollama_model_minicpm" },
+  { value: "llava:latest", label: "LLaVA (latest)", hintKey: "ai_settings.ollama_model_llava_latest" },
 ] as const;
 
 type ProviderCode = OCRProvider;
@@ -31,7 +56,7 @@ function settingsFromServer(data: OCRSettings): OCRSettings {
     },
     ollama: {
       enabled: data.ollama.enabled,
-      base_url: data.ollama.base_url || "http://localhost:11434",
+      base_url: data.ollama.base_url || DEFAULT_OLLAMA_BASE_URL,
       model: data.ollama.model || "qwen2.5vl:3b",
     },
     paddleocr: {
@@ -83,6 +108,26 @@ export default function AiSettingsPage() {
   }, [saved]);
 
   const maskedHint = saved?.openai.api_key?.trim() || "";
+
+  const ollamaModelOptions = useMemo((): SelectOption[] => {
+    const curated: SelectOption[] = OLLAMA_MODELS.map((m) => ({
+      value: m.value,
+      label: m.label,
+      hint: t(m.hintKey),
+    }));
+    const current = draft?.ollama.model ?? "";
+    if (current && !OLLAMA_MODELS.some((m) => m.value === current)) {
+      return [
+        {
+          value: current,
+          label: current,
+          hint: t("ai_settings.ollama_model_legacy"),
+        },
+        ...curated,
+      ];
+    }
+    return curated;
+  }, [draft?.ollama.model, t]);
 
   const saveMut = useMutation({
     mutationFn: async () => {
@@ -152,6 +197,12 @@ export default function AiSettingsPage() {
   }
 
   if (!draft) return null;
+
+  const openaiModelOptions: SelectOption[] = OPENAI_MODEL_IDS.map((id) => ({
+    value: id,
+    label: t(OPENAI_MODEL_I18N[id].label),
+    hint: t(OPENAI_MODEL_I18N[id].cost),
+  }));
 
   const cardClass = (provider: ProviderCode) =>
     [
@@ -256,28 +307,21 @@ export default function AiSettingsPage() {
               <p className="provider-field-hint">{t("ai_settings.api_key_hint")}</p>
             </div>
 
-            <fieldset className="provider-field border-0 p-0 m-0">
-              <legend className="provider-field-label">{t("ai_settings.model")}</legend>
-              <div className="provider-model-list">
-                {OPENAI_MODELS.map((m) => (
-                  <label key={m.value} className="provider-model-option">
-                    <input
-                      type="radio"
-                      name="openai-model"
-                      value={m.value}
-                      checked={draft.openai.model === m.value}
-                      disabled={saveMut.isPending}
-                      onChange={() => {
-                        setDraft({ ...draft, openai: { ...draft.openai, model: m.value } });
-                        setDirty(true);
-                      }}
-                    />
-                    <span className="provider-model-label">{m.label}</span>
-                    <span className="provider-model-hint">{m.hint}</span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
+            <div className="provider-field">
+              <label htmlFor="oai-model">{t("ai_settings.model")}</label>
+              <Select
+                id="oai-model"
+                value={draft.openai.model}
+                disabled={saveMut.isPending}
+                className="admin-select-wrap--block"
+                aria-label={t("ai_settings.model")}
+                options={openaiModelOptions}
+                onChange={(e) => {
+                  setDraft({ ...draft, openai: { ...draft.openai, model: e.target.value } });
+                  setDirty(true);
+                }}
+              />
+            </div>
           </div>
         </section>
 
@@ -306,7 +350,7 @@ export default function AiSettingsPage() {
                 id="ollama-url"
                 className="input-field !min-h-[2.35rem] !py-2"
                 value={draft.ollama.base_url}
-                placeholder="http://localhost:11434"
+                placeholder={DEFAULT_OLLAMA_BASE_URL}
                 autoComplete="off"
                 spellCheck={false}
                 onChange={(e) => {
@@ -314,21 +358,23 @@ export default function AiSettingsPage() {
                   setDirty(true);
                 }}
               />
+              <p className="provider-field-hint">{t("ai_settings.ollama_base_url_hint")}</p>
             </div>
             <div className="provider-field">
-              <label htmlFor="ollama-model">{t("ai_settings.model_name")}</label>
-              <input
+              <label htmlFor="ollama-model">{t("ai_settings.model")}</label>
+              <Select
                 id="ollama-model"
-                className="input-field !min-h-[2.35rem] !py-2"
+                className="admin-select-wrap--block"
                 value={draft.ollama.model}
-                placeholder="qwen2.5vl:3b"
-                autoComplete="off"
-                spellCheck={false}
+                disabled={saveMut.isPending}
+                options={ollamaModelOptions}
+                aria-label={t("ai_settings.model")}
                 onChange={(e) => {
                   setDraft({ ...draft, ollama: { ...draft.ollama, model: e.target.value } });
                   setDirty(true);
                 }}
               />
+              <p className="provider-field-hint">{t("ai_settings.ollama_model_hint")}</p>
             </div>
           </div>
         </section>

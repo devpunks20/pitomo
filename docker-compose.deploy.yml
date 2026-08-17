@@ -6,6 +6,9 @@
 #     docker compose -f docker-compose.deploy.yml pull
 #   DOCKERHUB_USERNAME=you IMAGE_TAG=latest \
 #     docker compose -f docker-compose.deploy.yml up -d
+#
+# Ollama model (first deploy or after volume reset):
+#   docker exec pitomo_ollama ollama pull qwen2.5vl:3b
 
 name: pitomo
 
@@ -32,6 +35,21 @@ services:
       retries: 8
       start_period: 60s
 
+  pitomo-ollama:
+    image: ollama/ollama:latest
+    container_name: pitomo_ollama
+    volumes:
+      - ./.docker-volumes/ollama:/root/.ollama
+    mem_limit: 10g
+    cpus: 6
+    restart: always
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
   pitomo-worker:
     image: ${DOCKERHUB_USERNAME}/pitomo-worker:${IMAGE_TAG:-latest}
     container_name: pitomo_worker
@@ -40,6 +58,8 @@ services:
       - ./.docker-volumes/passport_scans:/data/passport_scans:ro
     depends_on:
       pitomo-api:
+        condition: service_healthy
+      pitomo-ollama:
         condition: service_healthy
     restart: always
     security_opt:

@@ -76,6 +76,49 @@ DOCKERHUB_USERNAME=you IMAGE_TAG=latest docker compose -f docker-compose.deploy.
 DOCKERHUB_USERNAME=you IMAGE_TAG=latest docker compose -f docker-compose.deploy.yml up -d
 ```
 
+CI/CD (`.github/workflows/deploy.yml`) при изменениях в `worker/**`, `docker-compose.deploy.yml` или `deploy.yml`:
+- подтягивает `ollama/ollama:latest` (без сборки);
+- поднимает `pitomo-ollama` перед `pitomo-worker`;
+- после healthcheck загружает модель `qwen2.5vl:3b`, если её ещё нет в volume.
+
+## Ollama (локальный OCR)
+
+Сервис `pitomo-ollama` — отдельный контейнер Ollama в сети `shared-web` (production) или `ci_default` (dev). Worker обращается к нему по DNS-имени сервиса, не через localhost.
+
+| Параметр | Значение |
+|----------|----------|
+| Service | `pitomo-ollama` |
+| Container | `pitomo_ollama` |
+| Base URL (по умолчанию) | `http://pitomo-ollama:11434` |
+| Модель по умолчанию | `qwen2.5vl:3b` |
+| Ресурсы (compose) | 10 GB RAM, 6 CPU |
+| Volume | `.docker-volumes/ollama` → `/root/.ollama` |
+
+### Первый запуск: загрузка модели
+
+После старта контейнера один раз скачайте vision-модель:
+
+```bash
+docker exec pitomo_ollama ollama pull qwen2.5vl:3b
+```
+
+Проверка:
+
+```bash
+docker exec pitomo_ollama ollama list
+curl -s http://pitomo-ollama:11434/api/tags
+```
+
+### Настройки в админке
+
+1. Откройте **Настройки ИИ / OCR** в admin-панели.
+2. Включите провайдер **Ollama**.
+3. Убедитесь, что **Базовый URL** = `http://pitomo-ollama:11434` (дефолт после миграции 017).
+4. Укажите модель `qwen2.5vl:3b` (или другую vision-модель, уже загруженную в Ollama).
+5. Сохраните — worker подхватит настройки при следующей задаче OCR.
+
+Для локальной разработки без Docker-сервиса укажите `http://localhost:11434`.
+
 ## Контейнеры
 
 | Service | Container |
@@ -84,4 +127,5 @@ DOCKERHUB_USERNAME=you IMAGE_TAG=latest docker compose -f docker-compose.deploy.
 | pitomo-web | pitomo_web |
 | pitomo-worker | pitomo_worker |
 | pitomo-nginx | pitomo_nginx |
+| pitomo-ollama | pitomo_ollama |
 | db | pitomo_db |

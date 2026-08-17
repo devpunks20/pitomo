@@ -13,7 +13,7 @@ VALUES (
     '{
         "active_provider": "openai",
         "openai": {"enabled": true, "api_key": "", "model": "gpt-4o-mini"},
-        "ollama": {"enabled": false, "base_url": "http://localhost:11434", "model": "qwen2.5vl:3b"},
+        "ollama": {"enabled": false, "base_url": "http://pitomo-ollama:11434", "model": "qwen2.5vl:3b"},
         "paddleocr": {"enabled": false}
     }'::jsonb
 )

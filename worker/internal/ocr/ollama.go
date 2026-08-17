@@ -16,6 +16,7 @@ type OllamaProvider struct {
 }
 
 func NewOllamaProvider(cfg ProviderConfig) *OllamaProvider {
+	// 180s is enough for a single passport page on CPU inference (qwen2.5vl:3b).
 	return &OllamaProvider{
 		cfg:    cfg,
 		client: &http.Client{Timeout: 180 * time.Second},
