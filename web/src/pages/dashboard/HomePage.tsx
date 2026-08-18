@@ -2,23 +2,68 @@ import { motion } from "framer-motion";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { fetchPetsFull } from "../../api/petsApi";
+import { fetchReminders } from "../../api/remindersApi";
 import { displayName, getStoredUser } from "../../auth";
 import { EmptyPetsState } from "../../components/dashboard/EmptyPetsState";
 import { PetCard } from "../../components/dashboard/PetCard";
 import { useLocale } from "../../context/LocaleContext";
-import type { Pet } from "../../types";
+import type { Pet, Reminder } from "../../types";
+import {
+  formatReminderDateTime,
+  isReminderOverdue,
+  reminderDisplayIso,
+} from "../../utils/reminderUtils";
 
 export function HomePage() {
-  const { tr } = useLocale();
+  const { tr, locale } = useLocale();
   const user = getStoredUser();
   const [pets, setPets] = useState<Pet[]>([]);
+  const [upcoming, setUpcoming] = useState<Reminder[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetchPetsFull()
-      .then(setPets)
-      .catch(() => setPets([]))
-      .finally(() => setLoading(false));
+    let cancelled = false;
+
+    Promise.all([
+      fetchPetsFull().catch(() => [] as Pet[]),
+      fetchReminders("active").catch(() => [] as Reminder[]),
+    ])
+      .then(([petRows, reminderRows]) => {
+        if (cancelled) return;
+        setPets(petRows);
+        const next = [...reminderRows].sort((a, b) =>
+          reminderDisplayIso(a).localeCompare(reminderDisplayIso(b)),
+        );
+        setUpcoming(next.slice(0, 4));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    const refreshUpcoming = () => {
+      fetchReminders("active")
+        .then((reminderRows) => {
+          if (cancelled) return;
+          const next = [...reminderRows].sort((a, b) =>
+            reminderDisplayIso(a).localeCompare(reminderDisplayIso(b)),
+          );
+          setUpcoming(next.slice(0, 4));
+        })
+        .catch(() => {
+          if (!cancelled) setUpcoming([]);
+        });
+    };
+
+    const id = window.setInterval(refreshUpcoming, 60_000);
+    const onVis = () => {
+      if (document.visibilityState === "visible") refreshUpcoming();
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", onVis);
+    };
   }, []);
 
   const stats = useMemo(() => {
@@ -108,8 +153,30 @@ export function HomePage() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.25 }}
         >
-          <h3>{tr("home_upcoming")}</h3>
-          <p className="muted">{tr("home_no_events")}</p>
+          <div className="home-panel__head">
+            <h3>{tr("home_upcoming")}</h3>
+            <Link to="/app/reminders" className="home-panel__link">
+              {tr("home_upcoming_all")}
+            </Link>
+          </div>
+          {upcoming.length === 0 ? (
+            <p className="muted">{tr("home_no_events")}</p>
+          ) : (
+            <ul className="home-vaccine-list">
+              {upcoming.map((r) => (
+                <li key={r.id} className={isReminderOverdue(r) ? "home-upcoming-item--overdue" : ""}>
+                  <Link to="/app/reminders" className="home-upcoming-item">
+                    <strong>{r.title}</strong>
+                    <span className="muted">
+                      {r.all_pets ? tr("reminder_all_pets") : r.pet_name || tr("reminder_all_pets")}
+                      {" · "}
+                      {formatReminderDateTime(reminderDisplayIso(r), locale, tr("reminder_msk"))}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
         </motion.article>
 
         <motion.article

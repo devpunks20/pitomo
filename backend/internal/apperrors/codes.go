@@ -45,6 +45,13 @@
 //
 // Passport scans
 //   - SCAN_NOT_FOUND              — passport scan does not exist or is not accessible (HTTP 404)
+//
+// Reminders
+//   - REMINDER_NOT_FOUND          — reminder does not exist or is not owned by the user (HTTP 404)
+//   - INVALID_REMINDER            — reminder payload is invalid (HTTP 400)
+//   - INVALID_REMINDER_TIME       — remind_at / date+time is missing or invalid (HTTP 400)
+//   - INVALID_REMINDER_INTERVAL   — recurring interval is missing or invalid (HTTP 400)
+//   - INVALID_REMINDER_PET        — pet_id / all_pets combination is invalid or pet is not owned (HTTP 400)
 package apperrors
 
 const (
@@ -75,4 +82,9 @@ const (
 	CodeUnsupportedFileType     = "UNSUPPORTED_FILE_TYPE"
 	CodeFilePathRequired        = "FILE_PATH_REQUIRED"
 	CodeScanNotFound            = "SCAN_NOT_FOUND"
+	CodeReminderNotFound        = "REMINDER_NOT_FOUND"
+	CodeInvalidReminder         = "INVALID_REMINDER"
+	CodeInvalidReminderTime     = "INVALID_REMINDER_TIME"
+	CodeInvalidReminderInterval = "INVALID_REMINDER_INTERVAL"
+	CodeInvalidReminderPet      = "INVALID_REMINDER_PET"
 )

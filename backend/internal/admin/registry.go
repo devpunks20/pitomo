@@ -84,6 +84,7 @@ func buildResources() []ResourceDef {
 		vaccinationsResource(),
 		treatmentsResource(),
 		operationsResource(),
+		remindersResource(),
 	}
 }
 
@@ -133,7 +134,7 @@ func userSessionsResource() ResourceDef {
 			Fields: fields, Ordering: []string{"-created_at", "id"},
 		},
 		Table: "user_sessions", PKColumn: "id", PKType: "int64",
-		Writable: map[string]bool{"is_active": true},
+		Writable:     map[string]bool{"is_active": true},
 		CreateFields: map[string]bool{},
 	}
 }
@@ -232,7 +233,7 @@ func passportPagesResource() ResourceDef {
 		Meta: ResourceMeta{
 			Name: "passport_pages", Label: "Страницы скана (служебная)",
 			ReadOnly: true,
-			Fields: fields, Ordering: []string{"-created_at", "id"},
+			Fields:   fields, Ordering: []string{"-created_at", "id"},
 		},
 		Table: "passport_pages", PKColumn: "id", PKType: "int64",
 		Writable: map[string]bool{}, CreateFields: map[string]bool{},
@@ -319,6 +320,44 @@ func operationsResource() ResourceDef {
 			Fields: fields, Ordering: []string{"-created_at", "id"},
 		},
 		Table: "operations", PKColumn: "id", PKType: "int64",
+		Writable: writable, CreateFields: writable,
+	}
+}
+
+func remindersResource() ResourceDef {
+	fields := []FieldSpec{
+		field("id", "ID", "id", "number", withFilterable, withReadOnly, withListDefault, withLink(linkSelf)),
+		field("user_id", "ID пользователя", "user_id", "number", withFilterable, withListDefault, withLink("users")),
+		field("pet_id", "ID питомца", "pet_id", "number", withFilterable, withListDefault, withLink("pets")),
+		field("all_pets", "Все питомцы", "all_pets", "bool", withFilterable, withListDefault),
+		field("type", "Тип", "type", "string", withFilterable, withSearchable, withListDefault),
+		field("title", "Название", "title", "string", withFilterable, withSearchable, withListDefault),
+		field("notes", "Заметки", "notes", "text", withSearchable),
+		field("remind_at", "Когда", "remind_at", "datetime", withFilterable, withListDefault),
+		field("once", "Однократно", "once", "bool", withFilterable, withListDefault),
+		field("interval_value", "Интервал", "interval_value", "number", withFilterable),
+		field("interval_unit", "Ед. интервала", "interval_unit", "string", withFilterable),
+		field("notify_before_value", "Предупредить за", "notify_before_value", "number"),
+		field("notify_before_unit", "Ед. предупреждения", "notify_before_unit", "string"),
+		field("status", "Статус", "status", "string", withFilterable, withListDefault),
+		field("lead_sent_for", "Lead sent for", "lead_sent_for", "datetime", withReadOnly),
+		field("due_sent_for", "Due sent for", "due_sent_for", "datetime", withReadOnly),
+		field("last_notified_at", "Последнее уведомление", "last_notified_at", "datetime", withFilterable, withReadOnly),
+		field("completed_at", "Завершено", "completed_at", "datetime", withFilterable),
+		field("created_at", "Создан", "created_at", "datetime", withFilterable, withReadOnly, withListDefault),
+		field("updated_at", "Обновлён", "updated_at", "datetime", withReadOnly),
+	}
+	writable := map[string]bool{
+		"user_id": true, "pet_id": true, "all_pets": true, "type": true, "title": true, "notes": true,
+		"remind_at": true, "once": true, "interval_value": true, "interval_unit": true,
+		"notify_before_value": true, "notify_before_unit": true, "status": true, "completed_at": true,
+	}
+	return ResourceDef{
+		Meta: ResourceMeta{
+			Name: "reminders", Label: "Напоминания",
+			Fields: fields, Ordering: []string{"remind_at", "id"},
+		},
+		Table: "reminders", PKColumn: "id", PKType: "int64",
 		Writable: writable, CreateFields: writable,
 	}
 }

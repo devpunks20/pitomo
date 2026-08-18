@@ -24,6 +24,7 @@ import (
 	"github.com/go-rshok/pitomo/backend/internal/handlers"
 	appmw "github.com/go-rshok/pitomo/backend/internal/middleware"
 	"github.com/go-rshok/pitomo/backend/internal/models"
+	"github.com/go-rshok/pitomo/backend/internal/reminders"
 )
 
 type testEnv struct {
@@ -54,9 +55,22 @@ func setupTestEnv(t *testing.T) *testEnv {
 	}
 
 	migrationsDir := filepath.Join("..", "..", "migrations")
-	if err := db.Migrate(ctx, dbURL, migrationsDir); err != nil {
+	var migErr error
+	for i := 0; i < 8; i++ {
+		migErr = db.Migrate(ctx, dbURL, migrationsDir)
+		if migErr == nil {
+			break
+		}
+		msg := migErr.Error()
+		if strings.Contains(msg, "23505") || strings.Contains(msg, "already exists") {
+			time.Sleep(time.Duration(40*(i+1)) * time.Millisecond)
+			continue
+		}
+		break
+	}
+	if migErr != nil {
 		pool.Close()
-		t.Fatalf("migrate: %v", err)
+		t.Fatalf("migrate: %v", migErr)
 	}
 
 	uploadDir := t.TempDir()
@@ -65,7 +79,7 @@ func setupTestEnv(t *testing.T) *testEnv {
 		JWTAccessTTLMinutes: 60,
 		JWTRefreshTTLHours:  24,
 		UploadDir:           uploadDir,
-		MaxUploadMB:           8,
+		MaxUploadMB:         8,
 	}
 	authSvc := auth.NewService(pool, cfg)
 
@@ -105,6 +119,7 @@ func setupTestEnv(t *testing.T) *testEnv {
 func (e *testEnv) router() http.Handler {
 	authH := handlers.NewAuthHandler(e.authSvc, e.cfg)
 	petsH := handlers.NewPetsHandler(e.pool, e.cfg, e.authSvc)
+	remindersH := handlers.NewRemindersHandler(e.pool)
 
 	r := chi.NewRouter()
 	r.Group(func(pr chi.Router) {
@@ -120,6 +135,15 @@ func (e *testEnv) router() http.Handler {
 			p.Post("/{id}/photo", petsH.UploadPhoto)
 			p.Get("/{id}/photo", petsH.GetPhoto)
 			p.Get("/{id}/passport.pdf", petsH.ExportPassportPDF)
+		})
+		pr.Route("/reminders", func(rr chi.Router) {
+			rr.Get("/", remindersH.List)
+			rr.Post("/", remindersH.Create)
+			rr.Get("/suggestions", remindersH.Suggestions)
+			rr.Get("/{id}", remindersH.Get)
+			rr.Put("/{id}", remindersH.Update)
+			rr.Delete("/{id}", remindersH.Delete)
+			rr.Post("/{id}/complete", remindersH.Complete)
 		})
 	})
 	return r
@@ -181,12 +205,12 @@ func TestPetsCRUDAndPassport(t *testing.T) {
 	env := setupTestEnv(t)
 
 	createBody := map[string]any{
-		"name":    "Murzik",
-		"species": "cat",
-		"breed":   "siberian",
+		"name":       "Murzik",
+		"species":    "cat",
+		"breed":      "siberian",
 		"birth_date": "2022-04-01",
-		"microchip": "982000111222333",
-		"sex": "M",
+		"microchip":  "982000111222333",
+		"sex":        "M",
 		"sterilized": true,
 		"vaccinations": []map[string]string{
 			{
@@ -342,4 +366,495 @@ func TestConfirmFromTelegramUpdatesUsername(t *testing.T) {
 	}
 
 	_, _ = env.pool.Exec(ctx, `DELETE FROM users WHERE tg_id = '999001'`)
+}
+
+func createTestPet(t *testing.T, env *testEnv, name string, extra map[string]any) models.Pet {
+	t.Helper()
+	body := map[string]any{
+		"name":    name,
+		"species": "dog",
+	}
+	for k, v := range extra {
+		body[k] = v
+	}
+	rec := env.do(t, http.MethodPost, "/pets", body)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("POST /pets = %d: %s", rec.Code, rec.Body.String())
+	}
+	var pet models.Pet
+	if err := json.Unmarshal(rec.Body.Bytes(), &pet); err != nil {
+		t.Fatalf("decode pet: %v", err)
+	}
+	return pet
+}
+
+func decodeErrorCode(t *testing.T, rec *httptest.ResponseRecorder) string {
+	t.Helper()
+	var body map[string]string
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode error: %v body=%s", err, rec.Body.String())
+	}
+	return body["code"]
+}
+
+func TestRemindersCRUDValidationCompleteList(t *testing.T) {
+	env := setupTestEnv(t)
+	pet := createTestPet(t, env, "Рекс", nil)
+	other := createTestPet(t, env, "Мурка", map[string]any{"species": "cat"})
+
+	rec := env.do(t, http.MethodPost, "/reminders", map[string]any{
+		"pet_id":    pet.ID,
+		"type":      "vaccination",
+		"title":     "   ",
+		"remind_at": "2026-08-20T14:00:00+03:00",
+		"once":      true,
+	})
+	if rec.Code != http.StatusBadRequest || decodeErrorCode(t, rec) != "INVALID_REMINDER" {
+		t.Fatalf("empty title: %d %s", rec.Code, rec.Body.String())
+	}
+
+	rec = env.do(t, http.MethodPost, "/reminders", map[string]any{
+		"pet_id":    pet.ID,
+		"type":      "nope",
+		"title":     "X",
+		"remind_at": "2026-08-20T14:00:00+03:00",
+		"once":      true,
+	})
+	if rec.Code != http.StatusBadRequest || decodeErrorCode(t, rec) != "INVALID_REMINDER" {
+		t.Fatalf("bad type: %d %s", rec.Code, rec.Body.String())
+	}
+
+	rec = env.do(t, http.MethodPost, "/reminders", map[string]any{
+		"pet_id":    pet.ID,
+		"type":      "vaccination",
+		"title":     "Вакцинация",
+		"remind_at": "not-a-date",
+		"once":      true,
+	})
+	if rec.Code != http.StatusBadRequest || decodeErrorCode(t, rec) != "INVALID_REMINDER_TIME" {
+		t.Fatalf("bad time: %d %s", rec.Code, rec.Body.String())
+	}
+
+	rec = env.do(t, http.MethodPost, "/reminders", map[string]any{
+		"pet_id":    pet.ID,
+		"type":      "food",
+		"title":     "Корм",
+		"remind_at": "2026-08-20T14:00:00+03:00",
+		"once":      false,
+	})
+	if rec.Code != http.StatusBadRequest || decodeErrorCode(t, rec) != "INVALID_REMINDER_INTERVAL" {
+		t.Fatalf("missing interval: %d %s", rec.Code, rec.Body.String())
+	}
+
+	rec = env.do(t, http.MethodPost, "/reminders", map[string]any{
+		"pet_id":    pet.ID,
+		"all_pets":  true,
+		"type":      "vet",
+		"title":     "Вет",
+		"remind_at": "2026-08-20T14:00:00+03:00",
+		"once":      true,
+	})
+	if rec.Code != http.StatusBadRequest || decodeErrorCode(t, rec) != "INVALID_REMINDER_PET" {
+		t.Fatalf("all_pets+pet_id: %d %s", rec.Code, rec.Body.String())
+	}
+
+	rec = env.do(t, http.MethodPost, "/reminders", map[string]any{
+		"type":      "vet",
+		"title":     "Вет",
+		"remind_at": "2026-08-20T14:00:00+03:00",
+		"once":      true,
+	})
+	if rec.Code != http.StatusBadRequest || decodeErrorCode(t, rec) != "INVALID_REMINDER_PET" {
+		t.Fatalf("missing pet: %d %s", rec.Code, rec.Body.String())
+	}
+
+	rec = env.do(t, http.MethodPost, "/reminders", map[string]any{
+		"pet_id":              pet.ID,
+		"type":                "vet",
+		"title":               "Вет",
+		"remind_at":           "2026-08-20T14:00:00+03:00",
+		"once":                true,
+		"notify_before_value": 3,
+	})
+	if rec.Code != http.StatusBadRequest || decodeErrorCode(t, rec) != "INVALID_REMINDER" {
+		t.Fatalf("notify without unit: %d %s", rec.Code, rec.Body.String())
+	}
+
+	rec = env.do(t, http.MethodPost, "/reminders", map[string]any{
+		"pet_id":              pet.ID,
+		"type":                "vet",
+		"title":               "Вет",
+		"remind_at":           "2026-08-20T14:00:00+03:00",
+		"once":                true,
+		"notify_before_value": 1,
+		"notify_before_unit":  "month",
+	})
+	if rec.Code != http.StatusBadRequest || decodeErrorCode(t, rec) != "INVALID_REMINDER" {
+		t.Fatalf("notify month: %d %s", rec.Code, rec.Body.String())
+	}
+
+	rec = env.do(t, http.MethodPost, "/reminders", map[string]any{
+		"pet_id":    int64(99999999),
+		"type":      "vet",
+		"title":     "Вет",
+		"remind_at": "2026-08-20T14:00:00+03:00",
+		"once":      true,
+	})
+	if rec.Code != http.StatusBadRequest || decodeErrorCode(t, rec) != "INVALID_REMINDER_PET" {
+		t.Fatalf("foreign pet: %d %s", rec.Code, rec.Body.String())
+	}
+
+	rec = env.do(t, http.MethodPost, "/reminders", map[string]any{
+		"pet_id":              pet.ID,
+		"type":                "vaccination",
+		"title":               "Вакцинация",
+		"notes":               "",
+		"remind_at":           "2026-08-20T14:00:00+03:00",
+		"once":                true,
+		"interval_value":      2,
+		"interval_unit":       "day",
+		"notify_before_value": 3,
+		"notify_before_unit":  "day",
+	})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("POST /reminders = %d: %s", rec.Code, rec.Body.String())
+	}
+	var created models.Reminder
+	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
+		t.Fatalf("decode reminder: %v", err)
+	}
+	if created.PetID == nil || *created.PetID != pet.ID || created.AllPets || created.PetName != "Рекс" {
+		t.Fatalf("pet fields: %+v", created)
+	}
+	if len(created.PetNames) != 1 || created.PetNames[0] != "Рекс" {
+		t.Fatalf("pet_names: %v", created.PetNames)
+	}
+	if created.Once != true || created.IntervalValue != nil || created.IntervalUnit != nil {
+		t.Fatalf("once should ignore interval: %+v", created)
+	}
+	if created.RemindAtMSK != "2026-08-20T14:00:00+03:00" {
+		t.Fatalf("remind_at_msk = %q", created.RemindAtMSK)
+	}
+	if !created.RemindAt.UTC().Equal(time.Date(2026, 8, 20, 11, 0, 0, 0, time.UTC)) {
+		t.Fatalf("remind_at utc = %s", created.RemindAt)
+	}
+	if created.Status != "active" || created.NotifyBeforeValue == nil || *created.NotifyBeforeValue != 3 {
+		t.Fatalf("unexpected created: %+v", created)
+	}
+
+	rec = env.do(t, http.MethodPost, "/reminders", map[string]any{
+		"all_pets":       true,
+		"type":           "food",
+		"title":          "Корм",
+		"date":           "2026-08-21",
+		"time":           "09:30",
+		"once":           false,
+		"interval_value": 12,
+		"interval_unit":  "hour",
+	})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("POST all_pets = %d: %s", rec.Code, rec.Body.String())
+	}
+	var allPets models.Reminder
+	if err := json.Unmarshal(rec.Body.Bytes(), &allPets); err != nil {
+		t.Fatalf("decode all pets: %v", err)
+	}
+	if allPets.PetID != nil || !allPets.AllPets || allPets.PetName != "" {
+		t.Fatalf("all pets fields: %+v", allPets)
+	}
+	if len(allPets.PetNames) != 2 {
+		t.Fatalf("all pet_names = %v", allPets.PetNames)
+	}
+	if allPets.RemindAtMSK != "2026-08-21T09:30:00+03:00" {
+		t.Fatalf("date+time msk = %q", allPets.RemindAtMSK)
+	}
+	if allPets.Once || allPets.IntervalValue == nil || *allPets.IntervalValue != 12 {
+		t.Fatalf("recurring: %+v", allPets)
+	}
+
+	rec = env.do(t, http.MethodPost, "/reminders", map[string]any{
+		"pet_id":    other.ID,
+		"type":      "grooming",
+		"title":     "Стрижка",
+		"remind_at": "2026-08-22T10:00:00",
+		"date":      "2026-01-01",
+		"time":      "00:00",
+		"once":      true,
+	})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("naive remind_at = %d: %s", rec.Code, rec.Body.String())
+	}
+	var naive models.Reminder
+	_ = json.Unmarshal(rec.Body.Bytes(), &naive)
+	if naive.RemindAtMSK != "2026-08-22T10:00:00+03:00" {
+		t.Fatalf("remind_at should win over date+time: %q", naive.RemindAtMSK)
+	}
+
+	rec = env.do(t, http.MethodGet, "/reminders", nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /reminders = %d", rec.Code)
+	}
+	var active []models.Reminder
+	if err := json.Unmarshal(rec.Body.Bytes(), &active); err != nil || len(active) != 3 {
+		t.Fatalf("active list: %v body=%s", err, rec.Body.String())
+	}
+	if !active[0].RemindAt.Before(active[1].RemindAt) || !active[1].RemindAt.Before(active[2].RemindAt) {
+		t.Fatalf("active sort: %v %v %v", active[0].RemindAt, active[1].RemindAt, active[2].RemindAt)
+	}
+
+	rec = env.do(t, http.MethodGet, fmt.Sprintf("/reminders/%d", created.ID), nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET id = %d", rec.Code)
+	}
+
+	rec = env.do(t, http.MethodPut, fmt.Sprintf("/reminders/%d", created.ID), map[string]any{
+		"pet_id":    pet.ID,
+		"type":      "vaccination",
+		"title":     "Вакцинация обновлена",
+		"remind_at": "2026-08-20T15:00:00+03:00",
+		"once":      true,
+	})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("PUT = %d: %s", rec.Code, rec.Body.String())
+	}
+	var updated models.Reminder
+	_ = json.Unmarshal(rec.Body.Bytes(), &updated)
+	if updated.Title != "Вакцинация обновлена" || updated.RemindAtMSK != "2026-08-20T15:00:00+03:00" {
+		t.Fatalf("update: %+v", updated)
+	}
+
+	rec = env.do(t, http.MethodPost, fmt.Sprintf("/reminders/%d/complete", created.ID), nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("complete = %d: %s", rec.Code, rec.Body.String())
+	}
+	var completed models.Reminder
+	_ = json.Unmarshal(rec.Body.Bytes(), &completed)
+	if completed.Status != "completed" || completed.CompletedAt == nil {
+		t.Fatalf("completed: %+v", completed)
+	}
+	rec = env.do(t, http.MethodPost, fmt.Sprintf("/reminders/%d/complete", created.ID), nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("complete noop = %d", rec.Code)
+	}
+	var completedAgain models.Reminder
+	_ = json.Unmarshal(rec.Body.Bytes(), &completedAgain)
+	if completedAgain.CompletedAt == nil || !completedAgain.CompletedAt.Equal(*completed.CompletedAt) {
+		t.Fatalf("complete should be idempotent: %v vs %v", completedAgain.CompletedAt, completed.CompletedAt)
+	}
+
+	rec = env.do(t, http.MethodGet, "/reminders?status=completed", nil)
+	var done []models.Reminder
+	if err := json.Unmarshal(rec.Body.Bytes(), &done); err != nil || len(done) != 1 || done[0].ID != created.ID {
+		t.Fatalf("completed list: %v body=%s", err, rec.Body.String())
+	}
+
+	rec = env.do(t, http.MethodGet, "/reminders?status=active", nil)
+	var stillActive []models.Reminder
+	_ = json.Unmarshal(rec.Body.Bytes(), &stillActive)
+	if len(stillActive) != 2 {
+		t.Fatalf("active after complete = %d", len(stillActive))
+	}
+
+	rec = env.do(t, http.MethodGet, "/reminders?status=all", nil)
+	var all []models.Reminder
+	_ = json.Unmarshal(rec.Body.Bytes(), &all)
+	if len(all) != 3 {
+		t.Fatalf("all = %d", len(all))
+	}
+
+	rec = env.do(t, http.MethodDelete, fmt.Sprintf("/reminders/%d", allPets.ID), nil)
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("DELETE = %d", rec.Code)
+	}
+	rec = env.do(t, http.MethodGet, fmt.Sprintf("/reminders/%d", allPets.ID), nil)
+	if rec.Code != http.StatusNotFound || decodeErrorCode(t, rec) != "REMINDER_NOT_FOUND" {
+		t.Fatalf("deleted get: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestRemindersSuggestions(t *testing.T) {
+	env := setupTestEnv(t)
+	pet := createTestPet(t, env, "Рекс", map[string]any{
+		"vaccinations": []map[string]string{
+			{"vaccine_name": "бешенство", "administered_at": "2024-01-10"},
+			{"vaccine_name": "чумка", "administered_at": "2025-08-01"},
+		},
+		"treatments": []map[string]string{
+			{"product_name": "Milbemax", "treatment_type": "deworming", "treatment_name": "Дегельминтизация", "administered_at": "2024-06-01"},
+			{"product_name": "Frontline", "treatment_type": "flea", "treatment_name": "От блох", "administered_at": "2024-07-01"},
+			{"product_name": "Vitamin", "treatment_type": "vitamin", "administered_at": "2024-08-01"},
+		},
+	})
+
+	rec := env.do(t, http.MethodGet, "/reminders/suggestions", nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET suggestions = %d: %s", rec.Code, rec.Body.String())
+	}
+	var items []models.ReminderSuggestion
+	if err := json.Unmarshal(rec.Body.Bytes(), &items); err != nil {
+		t.Fatalf("decode suggestions: %v", err)
+	}
+	if len(items) != 3 {
+		t.Fatalf("want 3 suggestions, got %d: %+v", len(items), items)
+	}
+	byType := map[string]models.ReminderSuggestion{}
+	for _, s := range items {
+		byType[s.Type] = s
+		if s.PetID != pet.ID || s.PetName != "Рекс" {
+			t.Fatalf("pet on suggestion: %+v", s)
+		}
+	}
+	if byType["vaccination"].Title != "Вакцинация: чумка" || byType["vaccination"].SourceDate != "2025-08-01" {
+		t.Fatalf("vaccination suggestion: %+v", byType["vaccination"])
+	}
+	if byType["vaccination"].Source != "vaccination" {
+		t.Fatalf("vaccination source: %+v", byType["vaccination"])
+	}
+	if byType["deworming"].Source != "treatment" {
+		t.Fatalf("deworming: %+v", byType["deworming"])
+	}
+	if byType["ectoparasite"].Title != "От блох" {
+		t.Fatalf("ecto: %+v", byType["ectoparasite"])
+	}
+	if _, ok := byType["custom"]; ok {
+		t.Fatalf("vitamin should not become custom: %+v", items)
+	}
+
+	rec = env.do(t, http.MethodPost, "/reminders", map[string]any{
+		"pet_id":    pet.ID,
+		"type":      "vaccination",
+		"title":     "Вакцинация",
+		"remind_at": "2026-09-01T12:00:00+03:00",
+		"once":      true,
+	})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("create reminder for skip: %d %s", rec.Code, rec.Body.String())
+	}
+
+	rec = env.do(t, http.MethodGet, "/reminders/suggestions", nil)
+	items = nil
+	_ = json.Unmarshal(rec.Body.Bytes(), &items)
+	if len(items) != 2 {
+		t.Fatalf("after active vaccination want 2, got %d: %+v", len(items), items)
+	}
+	for _, s := range items {
+		if s.Type == "vaccination" {
+			t.Fatalf("vaccination suggestion should be skipped: %+v", items)
+		}
+	}
+}
+
+type fakeClock struct{ now time.Time }
+
+func (c *fakeClock) Now() time.Time { return c.now }
+
+type fakeSender struct {
+	msgs []struct {
+		ChatID int64
+		Text   string
+	}
+}
+
+func (f *fakeSender) SendMessage(_ context.Context, chatID int64, text, _ string) error {
+	f.msgs = append(f.msgs, struct {
+		ChatID int64
+		Text   string
+	}{chatID, text})
+	return nil
+}
+
+func TestReminderSchedulerDueAndRecurring(t *testing.T) {
+	env := setupTestEnv(t)
+	ctx := context.Background()
+	chatID := time.Now().UnixNano() % 1_000_000_000_000
+	_, err := env.pool.Exec(ctx, `UPDATE users SET tg_id = $2, locale = 'ru' WHERE id = $1`, env.userID, fmt.Sprintf("%d", chatID))
+	if err != nil {
+		t.Fatalf("set tg_id: %v", err)
+	}
+	pet := createTestPet(t, env, "Рекс", nil)
+
+	now := time.Date(2026, 8, 20, 14, 0, 0, 0, time.UTC)
+	var onceID int64
+	err = env.pool.QueryRow(ctx, `
+		INSERT INTO reminders (user_id, pet_id, type, title, remind_at, once, status)
+		VALUES ($1,$2,'vaccination','Вакцинация',$3,true,'active')
+		RETURNING id
+	`, env.userID, pet.ID, now.Add(-time.Minute)).Scan(&onceID)
+	if err != nil {
+		t.Fatalf("insert once: %v", err)
+	}
+
+	sender := &fakeSender{}
+	clock := &fakeClock{now: now}
+	reminders.NewScheduler(env.pool, sender, "https://pitomo.example").WithClock(clock).Tick(ctx)
+	if len(sender.msgs) != 1 {
+		t.Fatalf("due send = %d", len(sender.msgs))
+	}
+	if sender.msgs[0].ChatID != chatID {
+		t.Fatalf("chat_id = %d want %d", sender.msgs[0].ChatID, chatID)
+	}
+	if !strings.Contains(sender.msgs[0].Text, "Напоминание: Вакцинация") || !strings.Contains(sender.msgs[0].Text, "Рекс") {
+		t.Fatalf("msg = %s", sender.msgs[0].Text)
+	}
+
+	var status string
+	var completedAt *time.Time
+	if err := env.pool.QueryRow(ctx, `SELECT status, completed_at FROM reminders WHERE id = $1`, onceID).Scan(&status, &completedAt); err != nil {
+		t.Fatal(err)
+	}
+	if status != "completed" || completedAt == nil {
+		t.Fatalf("once status=%s completed=%v", status, completedAt)
+	}
+
+	reminders.NewScheduler(env.pool, sender, "https://pitomo.example").WithClock(clock).Tick(ctx)
+	if len(sender.msgs) != 1 {
+		t.Fatalf("double due send: %d", len(sender.msgs))
+	}
+
+	remindAt := time.Date(2026, 8, 20, 15, 0, 0, 0, time.UTC)
+	var recID int64
+	err = env.pool.QueryRow(ctx, `
+		INSERT INTO reminders (
+			user_id, pet_id, type, title, remind_at, once,
+			interval_value, interval_unit, notify_before_value, notify_before_unit, status
+		) VALUES ($1,$2,'food','Корм',$3,false,1,'hour',2,'hour','active')
+		RETURNING id
+	`, env.userID, pet.ID, remindAt).Scan(&recID)
+	if err != nil {
+		t.Fatalf("insert recurring: %v", err)
+	}
+
+	clock.now = remindAt.Add(-time.Hour)
+	sender.msgs = nil
+	sched := reminders.NewScheduler(env.pool, sender, "https://pitomo.example").WithClock(clock)
+	sched.Tick(ctx)
+	if len(sender.msgs) != 1 || !strings.Contains(sender.msgs[0].Text, "Скоро:") {
+		t.Fatalf("lead: %+v", sender.msgs)
+	}
+
+	sched.Tick(ctx)
+	if len(sender.msgs) != 1 {
+		t.Fatalf("lead retried: %d", len(sender.msgs))
+	}
+
+	clock.now = remindAt.Add(time.Minute)
+	sched.Tick(ctx)
+	if len(sender.msgs) != 2 {
+		t.Fatalf("due after lead = %d", len(sender.msgs))
+	}
+
+	var next time.Time
+	var leadAfter *time.Time
+	if err := env.pool.QueryRow(ctx, `SELECT status, remind_at, lead_sent_for FROM reminders WHERE id = $1`, recID).Scan(&status, &next, &leadAfter); err != nil {
+		t.Fatal(err)
+	}
+	if status != "active" {
+		t.Fatalf("recurring status=%s", status)
+	}
+	if !next.After(remindAt) {
+		t.Fatalf("remind_at not advanced: %s", next)
+	}
+	if leadAfter != nil {
+		t.Fatalf("lead marker should reset, got %v", leadAfter)
+	}
 }

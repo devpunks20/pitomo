@@ -21,6 +21,7 @@ import (
 	"github.com/go-rshok/pitomo/backend/internal/handlers"
 	appmw "github.com/go-rshok/pitomo/backend/internal/middleware"
 	"github.com/go-rshok/pitomo/backend/internal/pdf"
+	"github.com/go-rshok/pitomo/backend/internal/reminders"
 	"github.com/go-rshok/pitomo/backend/internal/telegram"
 )
 
@@ -53,8 +54,12 @@ func main() {
 	authSvc := auth.NewService(pool, cfg)
 	authH := handlers.NewAuthHandler(authSvc, cfg)
 	petsH := handlers.NewPetsHandler(pool, cfg, authSvc)
+	remindersH := handlers.NewRemindersHandler(pool)
 	internalH := handlers.NewInternalHandler(pool, cfg)
 	scansH := handlers.NewPassportScansHandler(pool, cfg)
+
+	tgClient := telegram.NewClient(cfg.TelegramBotToken)
+	reminderSched := reminders.NewScheduler(pool, tgClient, cfg.PublicBaseURL)
 
 	if logoPath := os.Getenv("PITOMO_LOGO_PATH"); logoPath != "" {
 		pdf.SetLogoPath(logoPath)
@@ -113,6 +118,15 @@ func main() {
 			p.Get("/{id}/photo", petsH.GetPhoto)
 			p.Get("/{id}/passport.pdf", petsH.ExportPassportPDF)
 		})
+		pr.Route("/reminders", func(rr chi.Router) {
+			rr.Get("/", remindersH.List)
+			rr.Post("/", remindersH.Create)
+			rr.Get("/suggestions", remindersH.Suggestions)
+			rr.Get("/{id}", remindersH.Get)
+			rr.Put("/{id}", remindersH.Update)
+			rr.Delete("/{id}", remindersH.Delete)
+			rr.Post("/{id}/complete", remindersH.Complete)
+		})
 		pr.Route("/passport-scans", func(sr chi.Router) {
 			sr.Post("/", scansH.Upload)
 			sr.Get("/{id}", scansH.Get)
@@ -135,10 +149,15 @@ func main() {
 		}
 	}()
 
+	schedCtx, schedCancel := context.WithCancel(context.Background())
+	defer schedCancel()
+	go reminderSched.Run(schedCtx)
+
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, syscall.SIGINT, syscall.SIGTERM)
 	<-stop
 
+	schedCancel()
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	_ = srv.Shutdown(shutdownCtx)

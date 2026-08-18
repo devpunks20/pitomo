@@ -35,6 +35,10 @@ export const ERROR_CODES = [
   "SCAN_TIMEOUT",
   "NETWORK_ERROR",
   "UNKNOWN",
+  "INVALID_REMINDER",
+  "INVALID_REMINDER_TIME",
+  "INVALID_REMINDER_INTERVAL",
+  "INVALID_REMINDER_PET",
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

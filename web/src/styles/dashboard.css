@@ -881,6 +881,7 @@
 .form-field--error textarea,
 .form-field--error .custom-datepicker__control,
 .form-field--error .custom-datepicker__trigger,
+.form-field--error .custom-timepicker__control,
 .form-field--error .custom-select__trigger {
   border-color: color-mix(in srgb, #ef4444 50%, var(--border));
   box-shadow: 0 0 0 3px color-mix(in srgb, #ef4444 14%, transparent);
@@ -1602,7 +1603,8 @@
 }
 
 .custom-select__trigger,
-.custom-datepicker__control {
+.custom-datepicker__control,
+.custom-timepicker__control {
   width: 100%;
   display: flex;
   align-items: center;
@@ -1618,7 +1620,8 @@
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-.custom-datepicker__input {
+.custom-datepicker__input,
+.custom-timepicker__input {
   flex: 1;
   min-width: 0;
   border: none;
@@ -1629,15 +1632,18 @@
   outline: none;
 }
 
-.custom-datepicker__input::placeholder {
+.custom-datepicker__input::placeholder,
+.custom-timepicker__input::placeholder {
   color: var(--text-muted);
 }
 
-.custom-datepicker__input:disabled {
+.custom-datepicker__input:disabled,
+.custom-timepicker__input:disabled {
   cursor: not-allowed;
 }
 
-.custom-datepicker__toggle {
+.custom-datepicker__toggle,
+.custom-timepicker__toggle {
   flex-shrink: 0;
   display: grid;
   place-items: center;
@@ -1651,35 +1657,41 @@
   transition: color 0.15s ease, background 0.15s ease;
 }
 
-.custom-datepicker__toggle:hover:not(:disabled) {
+.custom-datepicker__toggle:hover:not(:disabled),
+.custom-timepicker__toggle:hover:not(:disabled) {
   color: var(--accent);
   background: var(--accent-soft);
 }
 
-.custom-datepicker__toggle:disabled {
+.custom-datepicker__toggle:disabled,
+.custom-timepicker__toggle:disabled {
   opacity: 0.7;
   cursor: not-allowed;
 }
 
 .custom-select__trigger:hover:not(:disabled),
-.custom-datepicker__control:hover:not(:disabled) {
+.custom-datepicker__control:hover:not(:disabled),
+.custom-timepicker__control:hover:not(:disabled) {
   border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
 }
 
 .custom-select--open .custom-select__trigger,
-.custom-datepicker--open .custom-datepicker__control {
+.custom-datepicker--open .custom-datepicker__control,
+.custom-timepicker--open .custom-timepicker__control {
   outline: 2px solid var(--accent-soft);
   border-color: var(--accent);
 }
 
 .custom-select__trigger:disabled,
-.custom-datepicker__control:has(.custom-datepicker__input:disabled) {
+.custom-datepicker__control:has(.custom-datepicker__input:disabled),
+.custom-timepicker__control:has(.custom-timepicker__input:disabled) {
   opacity: 0.7;
   cursor: not-allowed;
 }
 
 .custom-select__placeholder,
-.custom-datepicker__placeholder {
+.custom-datepicker__placeholder,
+.custom-timepicker__placeholder {
   color: var(--text-muted);
 }
 
@@ -1866,4 +1878,395 @@
 .custom-datepicker__clear:hover,
 .custom-datepicker__today:hover {
   background: var(--accent-soft);
+}
+
+/* Custom timepicker */
+.custom-timepicker {
+  position: relative;
+  width: 100%;
+}
+
+.custom-timepicker__icon {
+  width: 1.15rem;
+  height: 1.15rem;
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.custom-timepicker__popup {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 0.35rem);
+  right: 0;
+  min-width: 10.5rem;
+  padding: 0.65rem;
+  border-radius: 0.85rem;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+
+.custom-timepicker__cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.35rem;
+  max-height: 12rem;
+}
+
+.custom-timepicker__col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  max-height: 12rem;
+  overflow-y: auto;
+  padding: 0.1rem;
+}
+
+.custom-timepicker__cell {
+  width: 100%;
+  min-height: 2rem;
+  border: none;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.custom-timepicker__cell:hover {
+  background: var(--accent-soft);
+}
+
+.custom-timepicker__cell--selected {
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.custom-timepicker__cell--selected:hover {
+  background: var(--accent);
+  color: #fff;
+}
+
+.custom-timepicker__footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border);
+}
+
+.custom-timepicker__now {
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+  padding: 0.25rem 0.35rem;
+  border-radius: 0.35rem;
+}
+
+.custom-timepicker__now:hover {
+  background: var(--accent-soft);
+}
+
+/* Custom checkbox */
+.custom-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 500;
+  user-select: none;
+}
+
+.custom-check__input {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0;
+  flex-shrink: 0;
+  border-radius: 0.35rem;
+  border: 1.5px solid var(--border);
+  background: var(--bg-soft);
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.custom-check__input:hover {
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
+}
+
+.custom-check__input:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.custom-check__input:checked {
+  background-color: var(--accent);
+  border-color: var(--accent);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='M3.5 8.5L6.5 11.5L12.5 4.5' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 0.75rem;
+}
+
+.custom-check__input:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.custom-check__label {
+  color: var(--text);
+}
+
+/* Reminders */
+.reminder-section-title {
+  margin: 0 0 0.65rem;
+  font-size: 0.95rem;
+}
+
+.reminder-suggestions-wrap {
+  margin-bottom: 1.25rem;
+}
+
+.reminder-suggestions {
+  display: flex;
+  gap: 0.65rem;
+  overflow-x: auto;
+  padding-bottom: 0.2rem;
+  -webkit-overflow-scrolling: touch;
+}
+
+.reminder-suggestion {
+  position: relative;
+  flex: 0 0 auto;
+  width: min(15.5rem, 78vw);
+  padding: 0;
+  overflow: hidden;
+}
+
+.reminder-suggestion__body {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  padding: 0.85rem 2.1rem 0.85rem 1rem;
+  text-align: left;
+  color: inherit;
+}
+
+.reminder-suggestion__body strong {
+  font-size: 0.95rem;
+}
+
+.reminder-suggestion__dismiss {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.35rem;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 0.45rem;
+  color: var(--text-muted);
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.reminder-suggestion__dismiss:hover {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.reminder-tabs {
+  display: flex;
+  gap: 0.25rem;
+  margin-bottom: 1rem;
+  padding: 0.25rem;
+  width: fit-content;
+  max-width: 100%;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.reminder-tabs__btn {
+  border: none;
+  background: transparent;
+  padding: 0.4rem 0.95rem;
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-weight: 600;
+  font-size: 0.9rem;
+  min-height: 36px;
+}
+
+.reminder-tabs__btn--active {
+  background: var(--bg-elevated);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+
+.reminder-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.reminder-card {
+  padding: 1rem 1.1rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.reminder-card--overdue {
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
+  background: color-mix(in srgb, var(--accent-soft) 70%, var(--bg-elevated));
+}
+
+.reminder-card__top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.reminder-card__top h3 {
+  margin: 0 0 0.2rem;
+  font-size: 1.05rem;
+  overflow-wrap: anywhere;
+}
+
+.reminder-card__top p {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.reminder-card__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.reminder-badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  white-space: nowrap;
+}
+
+.reminder-badge--soft {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.reminder-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.reminder-empty-emoji {
+  position: static;
+  display: block;
+  font-size: 2.5rem;
+  margin: 0 auto 0.25rem;
+  filter: none;
+}
+
+.reminder-inline {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  gap: 0.5rem;
+  align-items: start;
+}
+
+.reminder-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+}
+
+.reminder-dialog__panel {
+  position: relative;
+  width: min(100%, 34rem);
+  max-height: min(92dvh, 46rem);
+  padding: 1.35rem 1.35rem 1.15rem;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.reminder-dialog__panel h3 {
+  margin: 0 0 0.85rem;
+}
+
+.reminder-dialog__form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  overflow: auto;
+  padding-right: 0.15rem;
+}
+
+.home-panel__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.85rem;
+}
+
+.home-panel__head h3 {
+  margin: 0;
+}
+
+.home-panel__link {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.home-panel__link:hover {
+  text-decoration: underline;
+}
+
+.home-upcoming-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  color: inherit;
+}
+
+.home-upcoming-item--overdue {
+  border-left: 3px solid var(--accent);
+  padding-left: 0.55rem;
+  margin-left: -0.55rem;
+}
+
+@media (max-width: 768px) {
+  .reminder-card__top {
+    flex-direction: column;
+  }
+
+  .reminder-dialog__panel {
+    width: 100%;
+    max-height: 92dvh;
+    border-radius: 1.25rem;
+  }
 }
