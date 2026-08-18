@@ -446,6 +446,74 @@
     flex: 1;
     min-height: var(--touch-min);
   }
+
+  .confirm-dialog.reminder-preview {
+    padding: 0;
+    display: flex;
+    align-items: flex-end;
+    justify-content: stretch;
+    place-items: unset;
+  }
+
+  .confirm-dialog.reminder-preview .confirm-dialog__panel,
+  .confirm-dialog.reminder-preview.confirm-dialog--compact .confirm-dialog__panel {
+    width: 100%;
+    max-width: none;
+    height: auto;
+    max-height: min(88dvh, 36rem);
+    border-radius: 1.15rem 1.15rem 0 0;
+    padding: 0 1.15rem calc(1.1rem + var(--safe-bottom));
+    overflow: hidden;
+    box-shadow: var(--shadow-hover);
+    transition: transform 0.2s ease-out;
+    will-change: transform;
+  }
+
+  .confirm-dialog.reminder-preview .reminder-preview__panel--dragging {
+    transition: none;
+  }
+
+  .confirm-dialog.reminder-preview .reminder-preview__handle-hit {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 1.65rem;
+    padding-top: 0.4rem;
+    margin: 0 -0.35rem 0.15rem;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+  }
+
+  .confirm-dialog.reminder-preview .reminder-preview__handle {
+    display: block;
+    width: 2.5rem;
+    height: 0.28rem;
+    border-radius: 999px;
+    background: var(--border);
+  }
+
+  .confirm-dialog.reminder-preview .confirm-dialog__header,
+  .confirm-dialog.reminder-preview .confirm-dialog__header h3 {
+    padding: 0;
+    margin: 0;
+  }
+
+  .confirm-dialog.reminder-preview .confirm-dialog__body {
+    flex: 1 1 auto;
+    overflow: auto;
+    padding: 0.55rem 0 0;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+
+  .confirm-dialog.reminder-preview .confirm-dialog__actions {
+    margin-top: 1rem;
+    padding: 0;
+    border-top: none;
+    background: transparent;
+    justify-content: stretch;
+  }
 }
 
 body:has(.confirm-dialog),

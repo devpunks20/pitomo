@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { ApiError } from "../../api/client";
 import {
   deleteReminder,
@@ -10,6 +10,7 @@ import {
 } from "../../api/remindersApi";
 import { fetchPets } from "../../api/petsApi";
 import { ConfirmDialog } from "../../components/dashboard/ConfirmDialog";
+import { NotificationPreviewDialog } from "../../components/dashboard/NotificationPreviewDialog";
 import { ReminderFormDialog } from "../../components/dashboard/ReminderFormDialog";
 import { PencilIcon } from "../../components/ui/PencilIcon";
 import { useLocale } from "../../context/LocaleContext";
@@ -358,7 +359,7 @@ export function RemindersPage() {
                     ) : null}
                   </div>
                 </div>
-                <div className="reminder-card__actions reminder-card__actions--compact">
+                <div className="reminder-card__actions reminder-card__actions--icon">
                   <button
                     type="button"
                     className="btn btn-secondary btn-icon reminder-card__edit"
@@ -430,6 +431,23 @@ export function RemindersPage() {
   );
 }
 
+function useIsClamped(ref: RefObject<HTMLElement | null>, content: string) {
+  const [clamped, setClamped] = useState(false);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) {
+      setClamped(false);
+      return;
+    }
+    const check = () => setClamped(el.scrollHeight - el.clientHeight > 1);
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [content]);
+  return clamped;
+}
+
 function NotificationCard({
   notification,
   locale,
@@ -453,37 +471,140 @@ function NotificationCard({
   onRead?: () => void;
   onDelete?: () => void;
 }) {
+  const { tr } = useLocale();
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const bodyRef = useRef<HTMLParagraphElement>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const body = (notification.body || "").trim();
+  const extraBody = Boolean(body && body !== notification.title);
+  const titleClamped = useIsClamped(titleRef, notification.title);
+  const bodyClamped = useIsClamped(bodyRef, extraBody ? body : "");
+  const showExpand = titleClamped || bodyClamped;
+
+  const markRead = () => {
+    onRead?.();
+  };
+
+  const stopAnd = (fn: () => void) => (e: { stopPropagation: () => void }) => {
+    e.stopPropagation();
+    fn();
+  };
+
   return (
-    <motion.article
-      className={`card reminder-card ${unread ? "reminder-card--unread" : "reminder-card--dismissable"}`}
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: Math.min(index, 8) * 0.03 }}
-    >
-      {onDelete ? (
-        <button type="button" className="reminder-card__close" aria-label={deleteLabel} onClick={onDelete}>
-          ×
-        </button>
-      ) : null}
-      <div className="reminder-card__main">
-        <h3>{notification.title}</h3>
-        <p className="reminder-card__pet">{petLabel}</p>
-        {body && body !== notification.title ? <p className="reminder-card__body">{body}</p> : null}
-        <p className="reminder-card__when">
-          <span className="reminder-when">
-            {formatReminderDateTime(notification.fired_at, locale)}
-            <span className="reminder-tz">{msk}</span>
-          </span>
-        </p>
-      </div>
-      {unread && onRead && readLabel ? (
-        <div className="reminder-card__actions reminder-card__actions--compact">
-          <button type="button" className="btn btn-secondary btn-sm" onClick={onRead}>
-            {readLabel}
+    <>
+      <motion.article
+        className={`card reminder-card ${unread ? "reminder-card--unread" : "reminder-card--dismissable"}${
+          unread && onRead ? " reminder-card--clickable" : ""
+        }`}
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: Math.min(index, 8) * 0.03 }}
+        onClick={unread && onRead ? markRead : undefined}
+      >
+        {onDelete ? (
+          <button
+            type="button"
+            className="reminder-card__close"
+            aria-label={deleteLabel}
+            onClick={stopAnd(onDelete)}
+            onPointerDown={(e) => e.stopPropagation()}
+          >
+            ×
           </button>
+        ) : null}
+        <div className="reminder-card__main">
+          <div className="reminder-card__title-row">
+            <h3 ref={titleRef} className="reminder-card__title">
+              {notification.title}
+            </h3>
+            {showExpand ? (
+              <button
+                type="button"
+                className="reminder-card__expand"
+                aria-label={tr("reminder_open_full")}
+                title={tr("reminder_open_full")}
+                onClick={stopAnd(() => setPreviewOpen(true))}
+                onPointerDown={(e) => e.stopPropagation()}
+              >
+                <EyeIcon />
+              </button>
+            ) : null}
+          </div>
+          <p className="reminder-card__pet">{petLabel}</p>
+          {extraBody ? (
+            <p ref={bodyRef} className="reminder-card__body">
+              {body}
+            </p>
+          ) : null}
+          <p className="reminder-card__when">
+            <span className="reminder-when">
+              {formatReminderDateTime(notification.fired_at, locale)}
+              <span className="reminder-tz">{msk}</span>
+            </span>
+          </p>
         </div>
-      ) : null}
-    </motion.article>
+        {unread && onRead && readLabel ? (
+          <div className="reminder-card__actions reminder-card__actions--icon">
+            <button
+              type="button"
+              className="reminder-card__mark"
+              aria-label={readLabel}
+              title={readLabel}
+              onClick={stopAnd(markRead)}
+              onPointerDown={(e) => e.stopPropagation()}
+            >
+              <CheckCircleIcon />
+            </button>
+          </div>
+        ) : null}
+      </motion.article>
+      <NotificationPreviewDialog
+        open={previewOpen}
+        title={notification.title}
+        petLabel={petLabel}
+        whenLabel={formatReminderDateTime(notification.fired_at, locale)}
+        msk={msk}
+        body={extraBody ? body : undefined}
+        unread={unread}
+        onRead={
+          unread && onRead
+            ? () => {
+                setPreviewOpen(false);
+                markRead();
+              }
+            : undefined
+        }
+        onClose={() => setPreviewOpen(false)}
+      />
+    </>
+  );
+}
+
+function CheckCircleIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none">
+      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.7" />
+      <path
+        d="M8 12.5 10.8 15.2 16.2 9.2"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function EyeIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none">
+      <path
+        d="M2.5 12s3.4-7 9.5-7 9.5 7 9.5 7-3.4 7-9.5 7-9.5-7-9.5-7Z"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinejoin="round"
+      />
+      <circle cx="12" cy="12" r="2.75" stroke="currentColor" strokeWidth="1.7" />
+    </svg>
   );
 }
