@@ -38,6 +38,11 @@ func (h *PassportScansHandler) Upload(w http.ResponseWriter, r *http.Request) {
 
 	r.Body = http.MaxBytesReader(w, r.Body, h.maxUpload)
 	if err := r.ParseMultipartForm(h.maxUpload); err != nil {
+		ct := strings.ToLower(r.Header.Get("Content-Type"))
+		if !strings.HasPrefix(ct, "multipart/") {
+			writeErrorCode(w, http.StatusBadRequest, apperrors.CodePassportFieldRequired)
+			return
+		}
 		writeErrorCode(w, http.StatusBadRequest, apperrors.CodeFileTooLarge)
 		return
 	}

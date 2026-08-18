@@ -131,33 +131,41 @@ func (s *Service) Tokens() *TokenService {
 }
 
 type UpdateProfileInput struct {
-	FirstName string
-	LastName  string
-	Email     string
-	BirthDate *time.Time
-	Locale    string
+	FirstName  *string
+	LastName   *string
+	Email      *string
+	BirthDate  *time.Time
+	ClearBirth bool
+	Locale     *string
 }
 
 func (s *Service) UpdateProfile(ctx context.Context, userID int64, in UpdateProfileInput) (*models.User, error) {
-	locale := in.Locale
-	if locale == "" {
-		locale = "ru"
-	}
-	if !validLocales[locale] {
-		return nil, errors.New("invalid locale")
+	if in.Locale != nil {
+		locale := *in.Locale
+		if locale == "" {
+			locale = "ru"
+		}
+		if !validLocales[locale] {
+			return nil, errors.New("invalid locale")
+		}
+		in.Locale = &locale
 	}
 	var u models.User
 	err := s.pool.QueryRow(ctx, `
 		UPDATE users SET
-			first_name = $2,
-			last_name = $3,
-			email = $4,
-			birth_date = $5,
-			locale = $6,
+			first_name = COALESCE($2, first_name),
+			last_name = COALESCE($3, last_name),
+			email = COALESCE($4, email),
+			birth_date = CASE
+				WHEN $5 THEN NULL
+				WHEN $6::date IS NOT NULL THEN $6
+				ELSE birth_date
+			END,
+			locale = COALESCE($7, locale),
 			updated_at = NOW()
 		WHERE id = $1
 		RETURNING id, tg_id, username, first_name, last_name, photo_url, email, birth_date, locale, is_admin, created_at, updated_at
-	`, userID, in.FirstName, in.LastName, in.Email, in.BirthDate, locale).Scan(
+	`, userID, in.FirstName, in.LastName, in.Email, in.ClearBirth, in.BirthDate, in.Locale).Scan(
 		&u.ID, &u.TgID, &u.Username, &u.FirstName, &u.LastName, &u.PhotoURL,
 		&u.Email, &u.BirthDate, &u.Locale, &u.IsAdmin, &u.CreatedAt, &u.UpdatedAt,
 	)

@@ -231,6 +231,17 @@ func TestProfileEndpoints(t *testing.T) {
 	if user.BirthDate == nil || user.BirthDate.Format("2006-01-02") != birth {
 		t.Fatalf("birth_date = %v", user.BirthDate)
 	}
+
+	rec = env.do(t, http.MethodPut, "/me", map[string]any{"locale": "ru"})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("PUT /me locale = %d: %s", rec.Code, rec.Body.String())
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &user); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if user.FirstName != "Updated" || user.Email != "test@pitomo.dev" || user.Locale != "ru" {
+		t.Fatalf("partial update wiped fields: %+v", user)
+	}
 }
 
 func TestPetsCRUDAndPassport(t *testing.T) {

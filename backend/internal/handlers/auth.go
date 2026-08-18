@@ -5,6 +5,7 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/go-rshok/pitomo/backend/internal/apperrors"
@@ -111,11 +112,11 @@ func (h *AuthHandler) Me(w http.ResponseWriter, r *http.Request) {
 }
 
 type updateMeRequest struct {
-	FirstName string  `json:"first_name"`
-	LastName  string  `json:"last_name"`
-	Email     string  `json:"email"`
+	FirstName *string `json:"first_name"`
+	LastName  *string `json:"last_name"`
+	Email     *string `json:"email"`
 	BirthDate *string `json:"birth_date"`
-	Locale    string  `json:"locale"`
+	Locale    *string `json:"locale"`
 }
 
 func (h *AuthHandler) UpdateMe(w http.ResponseWriter, r *http.Request) {
@@ -126,23 +127,26 @@ func (h *AuthHandler) UpdateMe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var birthDate *time.Time
-	if body.BirthDate != nil && *body.BirthDate != "" {
-		t, err := time.Parse("2006-01-02", *body.BirthDate)
-		if err != nil {
-			writeErrorCode(w, http.StatusBadRequest, apperrors.CodeInvalidBirthDate)
-			return
-		}
-		birthDate = &t
-	}
-
-	user, err := h.auth.UpdateProfile(r.Context(), userID, auth.UpdateProfileInput{
+	in := auth.UpdateProfileInput{
 		FirstName: body.FirstName,
 		LastName:  body.LastName,
 		Email:     body.Email,
-		BirthDate: birthDate,
 		Locale:    body.Locale,
-	})
+	}
+	if body.BirthDate != nil {
+		if strings.TrimSpace(*body.BirthDate) == "" {
+			in.ClearBirth = true
+		} else {
+			t, err := time.Parse("2006-01-02", *body.BirthDate)
+			if err != nil {
+				writeErrorCode(w, http.StatusBadRequest, apperrors.CodeInvalidBirthDate)
+				return
+			}
+			in.BirthDate = &t
+		}
+	}
+
+	user, err := h.auth.UpdateProfile(r.Context(), userID, in)
 	if err != nil {
 		if err.Error() == "invalid locale" {
 			writeErrorCode(w, http.StatusBadRequest, apperrors.CodeInvalidLocale)
