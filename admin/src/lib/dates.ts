@@ -25,18 +25,34 @@ export function formatPct(rate: number | null | undefined, digits = 1): string {
   return `${pct.toFixed(digits)}%`;
 }
 
+function ruPlural(n: number, one: string, few: string, many: string): string {
+  const n100 = Math.abs(n) % 100;
+  const n10 = n100 % 10;
+  if (n100 >= 11 && n100 <= 14) return many;
+  if (n10 === 1) return one;
+  if (n10 >= 2 && n10 <= 4) return few;
+  return many;
+}
+
 export function relativeTime(date: string): string {
   const now = Date.now();
   const then = new Date(date).getTime();
   const diffSec = Math.floor((now - then) / 1000);
 
-  if (diffSec < 60) return `${diffSec} сек назад`;
+  if (diffSec < 60) {
+    const n = Math.max(0, diffSec);
+    return `${n} ${ruPlural(n, "секунду", "секунды", "секунд")} назад`;
+  }
   const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return `${diffMin} мин назад`;
+  if (diffMin < 60) {
+    return `${diffMin} ${ruPlural(diffMin, "минуту", "минуты", "минут")} назад`;
+  }
   const diffHour = Math.floor(diffMin / 60);
-  if (diffHour < 24) return `${diffHour} ч назад`;
+  if (diffHour < 24) {
+    return `${diffHour} ${ruPlural(diffHour, "час", "часа", "часов")} назад`;
+  }
   const diffDay = Math.floor(diffHour / 24);
-  return `${diffDay} дн назад`;
+  return `${diffDay} ${ruPlural(diffDay, "день", "дня", "дней")} назад`;
 }
 
 export function getDefaultPeriod(days: number): { from: string; to: string } {

@@ -17,7 +17,7 @@ import {
 import { parsePetId } from "../../utils/petUtils";
 
 export function HomePage() {
-  const { tr, locale } = useLocale();
+  const { tr, locale, trCount } = useLocale();
   const user = getStoredUser();
   const [pets, setPets] = useState<Pet[]>([]);
   const [upcoming, setUpcoming] = useState<Reminder[]>([]);
@@ -106,14 +106,16 @@ export function HomePage() {
     );
   }
 
+  const previewPets = pets.slice(0, 4);
+
   return (
     <div className="home-page">
       <header className="page-header">
         <h1>{tr("greeting", { name: displayName(user) })}</h1>
       </header>
 
-      <div className="home-pets-row">
-        {pets.slice(0, 4).map((pet, i) => (
+      <div className={`home-pets-row home-pets-row--count-${previewPets.length}`}>
+        {previewPets.map((pet, i) => (
           <PetCard key={parsePetId(pet.id) ?? `pet-${i}`} pet={pet} index={i} compact />
         ))}
       </div>
@@ -126,7 +128,7 @@ export function HomePage() {
           transition={{ delay: 0.1 }}
         >
           <span className="home-stat-card__value">{pets.length}</span>
-          <span className="muted">{tr("home_stats_pets")}</span>
+          <span className="muted">{trCount("home_stats_pets", pets.length)}</span>
         </motion.article>
         <motion.article
           className="card home-stat-card"
@@ -135,7 +137,7 @@ export function HomePage() {
           transition={{ delay: 0.15 }}
         >
           <span className="home-stat-card__value">{stats.vaccines}</span>
-          <span className="muted">{tr("home_stats_vaccines")}</span>
+          <span className="muted">{trCount("home_stats_vaccines", stats.vaccines)}</span>
         </motion.article>
         <motion.article
           className="card home-stat-card"
@@ -144,7 +146,7 @@ export function HomePage() {
           transition={{ delay: 0.2 }}
         >
           <span className="home-stat-card__value">{stats.treatments}</span>
-          <span className="muted">{tr("home_stats_treatments")}</span>
+          <span className="muted">{trCount("home_stats_treatments", stats.treatments)}</span>
         </motion.article>
       </div>
 

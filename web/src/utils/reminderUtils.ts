@@ -1,4 +1,4 @@
-import type { TranslationKey } from "../i18n/translations";
+import { tCount, type TranslationKey } from "../i18n/translations";
 import type {
   Locale,
   Reminder,
@@ -35,6 +35,18 @@ export function reminderTypeKey(type: ReminderType): TranslationKey {
 
 export function reminderUnitKey(unit: ReminderIntervalUnit | ReminderLeadUnit): TranslationKey {
   return `reminder_unit_${unit}` as TranslationKey;
+}
+
+export function formatReminderEvery(
+  locale: Locale,
+  value: number,
+  unit: ReminderIntervalUnit,
+): string {
+  return tCount(locale, `reminder_every_${unit}`, value);
+}
+
+export function formatReminderLead(locale: Locale, value: number, unit: ReminderLeadUnit): string {
+  return tCount(locale, `reminder_lead_${unit}`, value);
 }
 
 export function isReminderType(value: string): value is ReminderType {

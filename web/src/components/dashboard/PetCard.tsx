@@ -33,6 +33,7 @@ export function PetCard({ pet, index = 0, compact = false }: PetCardProps) {
 
   return (
     <motion.div
+      className="pet-card-wrap"
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: index * 0.06, duration: 0.3 }}

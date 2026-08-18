@@ -1,7 +1,7 @@
 import { apiUrl } from "../auth";
 import type { Pet, PetPayload, Surgery, Treatment, Vaccination } from "../types";
 import type { Locale } from "../types";
-import { t, type TranslationKey } from "../i18n/translations";
+import { tCount } from "../i18n/translations";
 import { isValidOptionalDate } from "./petFormFields";
 
 type ApiVaccination = {
@@ -289,10 +289,10 @@ export function formatAge(birthDate: string | null | undefined, locale: Locale):
   if (months < 0) return "—";
 
   if (months < 12) {
-    return t(locale, "age_months" as TranslationKey, { count: Math.max(1, months) });
+    return tCount(locale, "age_months", Math.max(1, months));
   }
   const years = Math.floor(months / 12);
-  return t(locale, "age_years" as TranslationKey, { count: years });
+  return tCount(locale, "age_years", years);
 }
 
 export function speciesEmoji(species?: string | null): string {

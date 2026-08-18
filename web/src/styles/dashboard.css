@@ -678,20 +678,39 @@
 }
 
 .home-pets-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15.5rem, 1fr));
+  gap: 0.85rem;
   margin-bottom: 1.25rem;
 }
 
-.home-pets-row > * {
-  flex: 0 1 17.5rem;
-  max-width: 22rem;
+.home-pets-row > *,
+.pet-card-wrap {
   min-width: 0;
+  height: 100%;
+  display: flex;
 }
 
-.home-pets-row .pet-card {
+.home-pets-row .pet-card,
+.pet-card-wrap .pet-card {
+  width: 100%;
+  flex: 1;
   height: auto;
+}
+
+.home-pets-row > *:only-child {
+  max-width: 26rem;
+}
+
+.home-pets-row:not(.home-pets-row--count-1) .pet-card--compact {
+  flex-direction: column;
+}
+
+.home-pets-row:not(.home-pets-row--count-1) .pet-card--compact .pet-card__photo {
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  aspect-ratio: 4 / 3;
 }
 
 /* Home stats */

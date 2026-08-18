@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { getStoredUser, setStoredUser } from "../auth";
-import { t, type TranslationKey } from "../i18n/translations";
+import { t, tCount, type TranslationKey } from "../i18n/translations";
 import { updateProfile } from "../api/profileApi";
 import type { Locale } from "../types";
 
@@ -10,6 +10,7 @@ type LocaleContextValue = {
   locale: Locale;
   setLocale: (locale: Locale) => Promise<void>;
   tr: (key: TranslationKey, vars?: Record<string, string | number>) => string;
+  trCount: (baseKey: string, count: number) => string;
 };
 
 const LocaleContext = createContext<LocaleContextValue | null>(null);
@@ -52,8 +53,9 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
     (key: TranslationKey, vars?: Record<string, string | number>) => t(locale, key, vars),
     [locale],
   );
+  const trCount = useCallback((baseKey: string, count: number) => tCount(locale, baseKey, count), [locale]);
 
-  const value = useMemo(() => ({ locale, setLocale, tr }), [locale, setLocale, tr]);
+  const value = useMemo(() => ({ locale, setLocale, tr, trCount }), [locale, setLocale, tr, trCount]);
 
   return <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>;
 }

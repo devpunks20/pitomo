@@ -3,7 +3,6 @@ package pdf
 import (
 	"bytes"
 	"fmt"
-	"os"
 	"time"
 
 	"github.com/jung-kurt/gofpdf"
@@ -33,126 +32,136 @@ func SetLogoPath(path string) {
 }
 
 func GeneratePassport(owner *models.User, pet *models.Pet) ([]byte, error) {
+	locale := "ru"
+	if owner != nil {
+		locale = normalizeLocale(owner.Locale)
+	}
+	txt := tr(locale)
+
 	pdf := gofpdf.New("P", "mm", "A4", "")
 	pdf.SetMargins(15, 15, 15)
+	pdf.AddUTF8FontFromBytes(fontFamily, "", fontRegular)
+	pdf.AddUTF8FontFromBytes(fontFamily, "B", fontBold)
+	pdf.AddUTF8FontFromBytes(fontFamily, "I", fontItalic)
+	pdf.SetAutoPageBreak(true, 18)
+	pdf.SetFooterFunc(func() {
+		pdf.SetY(-14)
+		pdf.SetFont(fontFamily, "I", 8)
+		pdf.SetTextColor(colorMuted, colorMutedG, colorMutedB)
+		pdf.CellFormat(0, 8, fmt.Sprintf("%s · %s", txt.Generated, formatDateTime(locale, time.Now())), "", 0, "C", false, 0, "")
+	})
 	pdf.AddPage()
 
 	pdf.SetFillColor(colorPrimary, colorPrimaryG, colorPrimaryB)
 	pdf.Rect(0, 0, 210, 28, "F")
 
-	if _, err := os.Stat(logoPath); err == nil {
-		pdf.ImageOptions(logoPath, 15, 5, 18, 18, false, gofpdf.ImageOptions{ImageType: "PNG"}, 0, "")
-	} else {
-		pdf.SetXY(15, 8)
-		pdf.SetTextColor(255, 255, 255)
-		pdf.SetFont("Arial", "B", 16)
-		pdf.CellFormat(0, 10, "Pitomo", "", 0, "L", false, 0, "")
-	}
+	drawHeaderLogo(pdf)
 
-	pdf.SetXY(38, 7)
+	pdf.SetXY(40, 7)
 	pdf.SetTextColor(255, 255, 255)
-	pdf.SetFont("Arial", "B", 18)
-	pdf.CellFormat(0, 10, "Veterinary Passport", "", 1, "L", false, 0, "")
+	pdf.SetFont(fontFamily, "B", 16)
+	pdf.CellFormat(0, 10, txt.Title, "", 1, "L", false, 0, "")
 
-	pdf.SetXY(38, 15)
-	pdf.SetFont("Arial", "", 10)
+	pdf.SetXY(40, 15)
+	pdf.SetFont(fontFamily, "", 10)
 	pdf.SetTextColor(colorPink, colorPinkG, colorPinkB)
-	pdf.CellFormat(0, 6, "Digital pet health record", "", 1, "L", false, 0, "")
+	pdf.CellFormat(0, 6, txt.Subtitle, "", 1, "L", false, 0, "")
 
 	pdf.SetY(35)
 	pdf.SetTextColor(colorText, colorTextG, colorTextB)
 
-	sectionTitle(pdf, "Pet Information")
+	sectionTitle(pdf, txt.PetInfo)
 	petRows := [][]string{
-		{"Name", pet.Name},
-		{"Species", pet.Species},
-		{"Breed", pet.Breed},
-		{"Sex", pet.Sex},
-		{"Color", pet.Color},
-		{"Birth date", formatDate(pet.BirthDate)},
-		{"Age", formatAge(pet.BirthDate)},
-		{"Weight", formatWeight(pet.WeightKg)},
-		{"Microchip", pet.Microchip},
-		{"Tattoo / Klaim", pet.Tattoo},
-		{"Passport No.", pet.PassportNumber},
-		{"Sterilized", yesNo(pet.Sterilized)},
+		{txt.Name, pet.Name},
+		{txt.Species, localizeSpecies(locale, pet.Species)},
+		{txt.Breed, pet.Breed},
+		{txt.Sex, localizeSex(locale, pet.Sex)},
+		{txt.Color, pet.Color},
+		{txt.BirthDate, formatDate(locale, pet.BirthDate)},
+		{txt.Age, formatAge(locale, pet.BirthDate)},
+		{txt.Weight, formatWeight(locale, pet.WeightKg)},
+		{txt.Microchip, pet.Microchip},
+		{txt.Tattoo, pet.Tattoo},
+		{txt.PassportNo, pet.PassportNumber},
+		{txt.Sterilized, yesNo(locale, pet.Sterilized)},
 	}
 	infoTable(pdf, petRows)
 
 	pdf.Ln(4)
-	sectionTitle(pdf, "Owner")
-	ownerName := fmt.Sprintf("%s %s", owner.FirstName, owner.LastName)
+	sectionTitle(pdf, txt.Owner)
+	ownerName := ""
+	if owner != nil {
+		ownerName = ownerDisplayName(owner.FirstName, owner.LastName)
+	}
 	ownerRows := [][]string{
-		{"Name", ownerName},
-		{"Telegram", formatTelegram(owner.Username, owner.TgID)},
-		{"Email", owner.Email},
-		{"Birth date", formatDate(owner.BirthDate)},
+		{txt.OwnerName, ownerName},
+		{txt.Telegram, formatTelegram(owner)},
+		{txt.Email, ownerEmail(owner)},
+		{txt.BirthDate, ownerBirth(locale, owner)},
 	}
 	infoTable(pdf, ownerRows)
 
 	if pet.Notes != "" {
 		pdf.Ln(4)
-		sectionTitle(pdf, "Notes")
-		pdf.SetFont("Arial", "", 10)
+		sectionTitle(pdf, txt.Notes)
+		pdf.SetFont(fontFamily, "", 10)
 		pdf.SetTextColor(colorMuted, colorMutedG, colorMutedB)
 		pdf.MultiCell(0, 5, pet.Notes, "", "L", false)
 	}
 
 	pdf.Ln(6)
-	sectionTitle(pdf, "Vaccinations")
-	vaccHeaders := []string{"Date", "Vaccine", "Product", "Batch", "Next due", "Vet", "Dose"}
+	sectionTitle(pdf, txt.Vaccinations)
+	vaccHeaders := []string{txt.Date, txt.Vaccine, txt.Product, txt.Batch, txt.NextDue, txt.Vet, txt.Dose}
 	vaccRows := make([][]string, 0, len(pet.Vaccinations))
 	for _, v := range pet.Vaccinations {
 		vaccRows = append(vaccRows, []string{
-			formatDate(v.AdministeredAt),
+			formatDate(locale, v.AdministeredAt),
 			v.VaccineName,
 			v.ProductName,
 			v.BatchNumber,
-			formatDate(v.NextDueAt),
+			formatDate(locale, v.NextDueAt),
 			v.Veterinarian,
 			v.Dose,
 		})
 	}
-	dataTable(pdf, vaccHeaders, vaccRows)
+	dataTable(pdf, vaccHeaders, vaccRows, txt.NoRecords)
 
 	pdf.Ln(6)
-	sectionTitle(pdf, "Parasite Treatments")
-	treatHeaders := []string{"Date", "Type", "Product", "Substance", "Dose", "Next due", "Vet"}
+	sectionTitle(pdf, txt.Treatments)
+	treatHeaders := []string{txt.Date, txt.Type, txt.Product, txt.Substance, txt.Dose, txt.NextDue, txt.Vet}
 	treatRows := make([][]string, 0, len(pet.Treatments))
-	for _, tr := range pet.Treatments {
+	for _, item := range pet.Treatments {
 		treatRows = append(treatRows, []string{
-			formatDate(tr.AdministeredAt),
-			firstNonEmpty(tr.TreatmentType, tr.TreatmentName),
-			tr.ProductName,
-			tr.ActiveSubstance,
-			tr.Dose,
-			formatDate(tr.NextDueAt),
-			tr.Veterinarian,
+			formatDate(locale, item.AdministeredAt),
+			localizeTreatmentType(locale, firstNonEmpty(item.TreatmentType, item.TreatmentName)),
+			item.ProductName,
+			item.ActiveSubstance,
+			item.Dose,
+			formatDate(locale, item.NextDueAt),
+			item.Veterinarian,
 		})
 	}
-	dataTable(pdf, treatHeaders, treatRows)
+	dataTable(pdf, treatHeaders, treatRows, txt.NoRecords)
 
 	if len(pet.Operations) > 0 {
 		pdf.Ln(6)
-		sectionTitle(pdf, "Operations / Surgeries")
-		opHeaders := []string{"Date", "Procedure", "Clinic", "Notes"}
+		sectionTitle(pdf, txt.Operations)
+		opHeaders := []string{txt.Date, txt.Procedure, txt.Clinic, txt.Notes}
 		opRows := make([][]string, 0, len(pet.Operations))
 		for _, op := range pet.Operations {
 			opRows = append(opRows, []string{
-				formatDate(op.OperationDate),
+				formatDate(locale, op.OperationDate),
 				op.Name,
 				op.Clinic,
 				op.Notes,
 			})
 		}
-		dataTable(pdf, opHeaders, opRows)
+		dataTable(pdf, opHeaders, opRows, txt.NoRecords)
 	}
 
-	pdf.SetY(-20)
-	pdf.SetFont("Arial", "I", 8)
-	pdf.SetTextColor(colorMuted, colorMutedG, colorMutedB)
-	pdf.CellFormat(0, 8, fmt.Sprintf("Generated by Pitomo · %s", time.Now().Format("2006-01-02 15:04")), "", 0, "C", false, 0, "")
-
+	if err := pdf.Error(); err != nil {
+		return nil, err
+	}
 	var buf bytes.Buffer
 	if err := pdf.Output(&buf); err != nil {
 		return nil, err
@@ -160,8 +169,34 @@ func GeneratePassport(owner *models.User, pet *models.Pet) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+func drawHeaderLogo(pdf *gofpdf.Fpdf) {
+	// Purple mark matches the header; put it on a white badge so it stays visible.
+	pdf.SetFillColor(255, 255, 255)
+	pdf.RoundedRect(14, 4.5, 19, 19, 4, "1234", "F")
+
+	r := logoReader()
+	if r == nil {
+		pdf.SetXY(14, 7)
+		pdf.SetTextColor(colorPrimary, colorPrimaryG, colorPrimaryB)
+		pdf.SetFont(fontFamily, "B", 14)
+		pdf.CellFormat(19, 12, "P", "", 0, "C", false, 0, "")
+		return
+	}
+	opt := gofpdf.ImageOptions{ImageType: "PNG", ReadDpi: false}
+	info := pdf.RegisterImageOptionsReader("pitomo-logo", opt, r)
+	if info == nil || pdf.Error() != nil {
+		pdf.SetError(nil)
+		pdf.SetXY(14, 7)
+		pdf.SetTextColor(colorPrimary, colorPrimaryG, colorPrimaryB)
+		pdf.SetFont(fontFamily, "B", 14)
+		pdf.CellFormat(19, 12, "P", "", 0, "C", false, 0, "")
+		return
+	}
+	pdf.Image("pitomo-logo", 15.2, 5.7, 16.5, 16.5, false, "", 0, "")
+}
+
 func sectionTitle(pdf *gofpdf.Fpdf, title string) {
-	pdf.SetFont("Arial", "B", 12)
+	pdf.SetFont(fontFamily, "B", 12)
 	pdf.SetTextColor(colorPrimary, colorPrimaryG, colorPrimaryB)
 	pdf.CellFormat(0, 8, title, "", 1, "L", false, 0, "")
 	pdf.SetDrawColor(colorPrimary, colorPrimaryG, colorPrimaryB)
@@ -170,33 +205,33 @@ func sectionTitle(pdf *gofpdf.Fpdf, title string) {
 }
 
 func infoTable(pdf *gofpdf.Fpdf, rows [][]string) {
-	pdf.SetFont("Arial", "", 10)
+	pdf.SetFont(fontFamily, "", 10)
 	for _, row := range rows {
 		if row[1] == "" {
 			continue
 		}
 		pdf.SetTextColor(colorMuted, colorMutedG, colorMutedB)
-		pdf.CellFormat(45, 6, row[0], "", 0, "L", false, 0, "")
+		pdf.CellFormat(50, 6, row[0], "", 0, "L", false, 0, "")
 		pdf.SetTextColor(colorText, colorTextG, colorTextB)
 		pdf.CellFormat(0, 6, row[1], "", 1, "L", false, 0, "")
 	}
 }
 
-func dataTable(pdf *gofpdf.Fpdf, headers []string, rows [][]string) {
+func dataTable(pdf *gofpdf.Fpdf, headers []string, rows [][]string, empty string) {
 	colW := 180.0 / float64(len(headers))
 	pdf.SetFillColor(colorPrimary, colorPrimaryG, colorPrimaryB)
 	pdf.SetTextColor(255, 255, 255)
-	pdf.SetFont("Arial", "B", 8)
+	pdf.SetFont(fontFamily, "B", 7)
 	for _, h := range headers {
 		pdf.CellFormat(colW, 7, h, "1", 0, "C", true, 0, "")
 	}
 	pdf.Ln(-1)
 
-	pdf.SetFont("Arial", "", 7)
+	pdf.SetFont(fontFamily, "", 7)
 	pdf.SetTextColor(colorText, colorTextG, colorTextB)
 	if len(rows) == 0 {
 		pdf.SetFillColor(245, 240, 255)
-		pdf.CellFormat(180, 7, "No records", "1", 1, "C", true, 0, "")
+		pdf.CellFormat(180, 7, empty, "1", 1, "C", true, 0, "")
 		return
 	}
 	fill := false
@@ -207,50 +242,38 @@ func dataTable(pdf *gofpdf.Fpdf, headers []string, rows [][]string) {
 			pdf.SetFillColor(255, 255, 255)
 		}
 		for _, cell := range row {
-			pdf.CellFormat(colW, 6, truncate(cell, 28), "1", 0, "L", fill, 0, "")
+			pdf.CellFormat(colW, 6, truncate(cell, 22), "1", 0, "L", fill, 0, "")
 		}
 		pdf.Ln(-1)
 		fill = !fill
 	}
 }
 
-func formatDate(t *time.Time) string {
-	if t == nil {
+func formatTelegram(owner *models.User) string {
+	if owner == nil {
 		return ""
 	}
-	return t.Format("2006-01-02")
-}
-
-func formatAge(birth *time.Time) string {
-	age := models.ComputeAgeYears(birth)
-	if age == nil {
-		return ""
+	if owner.Username != "" {
+		return "@" + owner.Username
 	}
-	return fmt.Sprintf("%d y", *age)
-}
-
-func formatWeight(w *float64) string {
-	if w == nil {
-		return ""
-	}
-	return fmt.Sprintf("%.1f kg", *w)
-}
-
-func yesNo(v bool) string {
-	if v {
-		return "Yes"
-	}
-	return "No"
-}
-
-func formatTelegram(username, tgID string) string {
-	if username != "" {
-		return "@" + username
-	}
-	if tgID != "" {
-		return "ID " + tgID
+	if owner.TgID != "" {
+		return "ID " + owner.TgID
 	}
 	return ""
+}
+
+func ownerEmail(owner *models.User) string {
+	if owner == nil {
+		return ""
+	}
+	return owner.Email
+}
+
+func ownerBirth(locale string, owner *models.User) string {
+	if owner == nil {
+		return ""
+	}
+	return formatDate(locale, owner.BirthDate)
 }
 
 func firstNonEmpty(values ...string) string {
@@ -263,8 +286,9 @@ func firstNonEmpty(values ...string) string {
 }
 
 func truncate(s string, max int) string {
-	if len(s) <= max {
+	r := []rune(s)
+	if len(r) <= max {
 		return s
 	}
-	return s[:max-1] + "…"
+	return string(r[:max-1]) + "…"
 }

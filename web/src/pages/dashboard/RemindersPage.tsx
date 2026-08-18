@@ -18,12 +18,13 @@ import { useToast } from "../../context/ToastContext";
 import type { Locale, Pet, Reminder, ReminderNotification, ReminderSuggestion, ReminderStatus } from "../../types";
 import {
   formatReminderDateTime,
+  formatReminderEvery,
+  formatReminderLead,
   isReminderOverdue,
   petNamesLabel,
   readDismissedSuggestions,
   reminderDisplayIso,
   reminderTypeKey,
-  reminderUnitKey,
   suggestionKey,
   writeDismissedSuggestions,
 } from "../../utils/reminderUtils";
@@ -343,18 +344,16 @@ export function RemindersPage() {
                       <span className="reminder-badge reminder-badge--soft">{tr("reminder_badge_once")}</span>
                     ) : reminder.interval_value && reminder.interval_unit ? (
                       <span className="reminder-badge reminder-badge--soft">
-                        {tr("reminder_every", {
-                          value: reminder.interval_value,
-                          unit: tr(reminderUnitKey(reminder.interval_unit)),
-                        })}
+                        {formatReminderEvery(locale, reminder.interval_value, reminder.interval_unit)}
                       </span>
                     ) : null}
                     {reminder.notify_before_value && reminder.notify_before_unit ? (
                       <span className="reminder-badge reminder-badge--soft">
-                        {tr("reminder_lead_badge", {
-                          value: reminder.notify_before_value,
-                          unit: tr(reminderUnitKey(reminder.notify_before_unit)),
-                        })}
+                        {formatReminderLead(
+                          locale,
+                          reminder.notify_before_value,
+                          reminder.notify_before_unit,
+                        )}
                       </span>
                     ) : null}
                   </div>
