@@ -11,6 +11,7 @@ import {
 import { fetchPets } from "../../api/petsApi";
 import { ConfirmDialog } from "../../components/dashboard/ConfirmDialog";
 import { ReminderFormDialog } from "../../components/dashboard/ReminderFormDialog";
+import { PencilIcon } from "../../components/ui/PencilIcon";
 import { useLocale } from "../../context/LocaleContext";
 import { useReminderInbox } from "../../context/ReminderInboxContext";
 import { useToast } from "../../context/ToastContext";
@@ -18,6 +19,7 @@ import type { Locale, Pet, Reminder, ReminderNotification, ReminderSuggestion, R
 import {
   formatReminderDateTime,
   isReminderOverdue,
+  petNamesLabel,
   readDismissedSuggestions,
   reminderDisplayIso,
   reminderTypeKey,
@@ -29,15 +31,6 @@ import {
 type PendingDelete =
   | { kind: "reminder"; id: number; title: string }
   | { kind: "notification"; id: number; title: string };
-
-function petNamesLabel(
-  item: { all_pets: boolean; pet_name?: string; pet_names?: string[] },
-  allPets: string,
-): string {
-  if (item.all_pets) return allPets;
-  if (item.pet_names && item.pet_names.length > 0) return item.pet_names.join(", ");
-  return item.pet_name || allPets;
-}
 
 export function RemindersPage() {
   const { tr, locale } = useLocale();
@@ -367,8 +360,14 @@ export function RemindersPage() {
                   </div>
                 </div>
                 <div className="reminder-card__actions reminder-card__actions--compact">
-                  <button type="button" className="btn btn-secondary" onClick={() => openEdit(reminder)}>
-                    {tr("reminder_edit_action")}
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-icon reminder-card__edit"
+                    aria-label={tr("reminder_edit_action")}
+                    title={tr("reminder_edit_action")}
+                    onClick={() => openEdit(reminder)}
+                  >
+                    <PencilIcon className="reminder-card__edit-icon" />
                   </button>
                 </div>
               </motion.article>

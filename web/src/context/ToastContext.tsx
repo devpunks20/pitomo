@@ -19,6 +19,9 @@ type ToastItem = {
   kind: ToastKind;
   title?: string;
   message: string;
+  petLabel?: string;
+  when?: string;
+  tz?: string;
   persistent?: boolean;
   onClick?: () => void;
   onDismiss?: () => void;
@@ -27,7 +30,10 @@ type ToastItem = {
 export type NoticeToastOpts = {
   key?: string;
   title?: string;
-  message: string;
+  message?: string;
+  petLabel?: string;
+  when?: string;
+  tz?: string;
   persistent?: boolean;
   onClick?: () => void;
   onDismiss?: () => void;
@@ -104,7 +110,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       kind: "notice",
       key: opts.key,
       title: opts.title,
-      message: opts.message,
+      message: opts.message ?? "",
+      petLabel: opts.petLabel,
+      when: opts.when,
+      tz: opts.tz,
       persistent: opts.persistent,
       onClick: opts.onClick,
       onDismiss: opts.onDismiss,
@@ -148,33 +157,71 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     >
       {children}
       <div className="toast-container" aria-live="polite">
-        {toasts.map((toast) => (
-          <div
-            key={toast.id}
-            className={`toast toast--${toast.kind}`}
-            role={toast.kind === "error" ? "alert" : "status"}
-            onClick={() => {
-              toast.onClick?.();
-              dismiss(toast.id, true);
-            }}
-          >
-            <div className="toast__text">
-              {toast.title ? <strong className="toast__title">{toast.title}</strong> : null}
-              {toast.message ? <span className="toast__message">{toast.message}</span> : null}
-            </div>
-            <button
-              type="button"
-              className="toast__close"
-              aria-label={tr("toast_close")}
-              onClick={(e) => {
-                e.stopPropagation();
+        {toasts.map((toast) => {
+          const isNoticeCard =
+            toast.kind === "notice" && Boolean(toast.title || toast.petLabel || toast.when);
+          return (
+            <div
+              key={toast.id}
+              className={`toast toast--${toast.kind}${isNoticeCard ? " toast--notice-card" : ""}`}
+              role={toast.kind === "error" ? "alert" : "status"}
+              tabIndex={toast.onClick ? 0 : undefined}
+              onClick={() => {
+                toast.onClick?.();
                 dismiss(toast.id, true);
               }}
+              onKeyDown={(e) => {
+                if (!toast.onClick) return;
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  toast.onClick();
+                  dismiss(toast.id, true);
+                }
+              }}
             >
-              ×
-            </button>
-          </div>
-        ))}
+              {isNoticeCard ? (
+                <span className="toast__bell" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none">
+                    <path
+                      d="M6.4 10.2a5.6 5.6 0 0 1 11.2 0c0 4.1 1.4 5.4 1.4 5.4H5s1.4-1.3 1.4-5.4Z"
+                      stroke="currentColor"
+                      strokeWidth="1.7"
+                      strokeLinejoin="round"
+                    />
+                    <path
+                      d="M10 18.4a2 2 0 0 0 4 0"
+                      stroke="currentColor"
+                      strokeWidth="1.7"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                </span>
+              ) : null}
+              <div className="toast__text">
+                {toast.title ? <strong className="toast__title">{toast.title}</strong> : null}
+                {toast.petLabel ? <span className="toast__pets">{toast.petLabel}</span> : null}
+                {toast.when ? (
+                  <span className="toast__when reminder-when">
+                    {toast.when}
+                    {toast.tz ? <span className="reminder-tz">{toast.tz}</span> : null}
+                  </span>
+                ) : null}
+                {toast.message ? <span className="toast__message">{toast.message}</span> : null}
+              </div>
+              <button
+                type="button"
+                className="toast__close"
+                aria-label={tr("toast_close")}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  dismiss(toast.id, true);
+                }}
+              >
+                ×
+              </button>
+            </div>
+          );
+        })}
       </div>
     </ToastContext.Provider>
   );

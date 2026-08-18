@@ -130,18 +130,45 @@ export function PetDetailPage() {
   return (
     <div className="pet-detail-page">
       <header className="page-header pet-detail__header">
-        <div>
+        <div className="pet-detail__heading">
           <Link to="/app/pets" className="page-back muted">
             ← {tr("back")}
           </Link>
-          <h1>{pet.name}</h1>
+          <div className="pet-detail__title-row">
+            <h1>{pet.name}</h1>
+            <button
+              type="button"
+              className="pet-detail__edit"
+              onClick={() => setEditing(true)}
+              aria-label={tr("edit_pet")}
+              title={tr("edit_pet")}
+            >
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path
+                  d="M14.15 4.35 19.65 9.85a1.15 1.15 0 0 1 0 1.63L8.9 22.22H3.78v-5.12L14.15 6.73"
+                  stroke="currentColor"
+                  strokeWidth="1.75"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M12.4 7.1 16.9 11.6"
+                  stroke="currentColor"
+                  strokeWidth="1.75"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M3.78 22.22 6.7 19.3"
+                  stroke="currentColor"
+                  strokeWidth="1.75"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </button>
+          </div>
         </div>
         <div className="pet-detail__actions">
           <button type="button" className="btn btn-secondary" onClick={onDownloadPdf} disabled={pdfLoading}>
             {tr("download_pdf")}
-          </button>
-          <button type="button" className="btn btn-primary" onClick={() => setEditing(true)}>
-            {tr("edit_pet")}
           </button>
         </div>
       </header>

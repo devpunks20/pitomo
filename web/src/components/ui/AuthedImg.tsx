@@ -51,5 +51,6 @@ export function AuthedImg({ src, alt = "", className }: AuthedImgProps) {
   }, [src]);
 
   if (!blobSrc) return null;
-  return <img src={blobSrc} alt={alt} className={className} />;
+  const cls = className ? `authed-img ${className}` : "authed-img";
+  return <img src={blobSrc} alt={alt} className={cls} />;
 }

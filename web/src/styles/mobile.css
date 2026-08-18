@@ -464,14 +464,23 @@ body:has(.reminder-dialog) {
   }
 
   html.pitomo-app .toast-container {
-    right: max(1rem, var(--safe-right));
+    right: max(0.75rem, var(--safe-right));
+    left: max(0.75rem, var(--safe-left));
     bottom: calc(var(--tabbar-height) + 0.75rem);
-    left: max(1rem, var(--safe-left));
+    top: auto;
     align-items: stretch;
   }
 
   html.pitomo-app .toast {
-    max-width: none;
+    max-width: min(24rem, 100%);
+    width: 100%;
+    margin-inline: auto;
+  }
+
+  html.pitomo-app .toast--notice-card {
+    width: min(24rem, 100%);
+    max-width: min(24rem, 100%);
+    border-radius: 1rem;
   }
 }
 

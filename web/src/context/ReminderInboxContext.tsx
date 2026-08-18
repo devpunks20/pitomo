@@ -11,6 +11,8 @@ import {
 import { useNavigate } from "react-router-dom";
 import { fetchReminderNotifications, markReminderNotificationRead } from "../api/remindersApi";
 import type { ReminderNotification } from "../types";
+import { formatReminderDateTime, petNamesLabel } from "../utils/reminderUtils";
+import { useLocale } from "./LocaleContext";
 import { useToast } from "./ToastContext";
 
 type ReminderInboxValue = {
@@ -21,12 +23,15 @@ type ReminderInboxValue = {
 
 const ReminderInboxContext = createContext<ReminderInboxValue | null>(null);
 
+const POLL_MS = 25_000;
+
 function noticeKey(id: number): string {
   return `reminder-n-${id}`;
 }
 
 export function ReminderInboxProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
+  const { locale, tr } = useLocale();
   const { showNotice, dismissToastByKey } = useToast();
   const [unread, setUnread] = useState<ReminderNotification[]>([]);
   const dismissedRef = useRef<Set<number>>(new Set());
@@ -45,15 +50,18 @@ export function ReminderInboxProvider({ children }: { children: ReactNode }) {
         }
       }
 
+      const allPets = tr("reminder_all_pets");
+      const tz = tr("reminder_msk");
       for (const n of rows) {
         if (!resurface && dismissedRef.current.has(n.id)) continue;
         if (shownRef.current.has(n.id)) continue;
         shownRef.current.add(n.id);
-        const body = (n.body || "").trim();
         showNotice({
           key: noticeKey(n.id),
           title: n.title,
-          message: body,
+          petLabel: petNamesLabel(n, allPets),
+          when: formatReminderDateTime(n.fired_at, locale),
+          tz,
           persistent: true,
           onClick: () => navigate("/app/reminders"),
           onDismiss: () => {
@@ -63,7 +71,7 @@ export function ReminderInboxProvider({ children }: { children: ReactNode }) {
         });
       }
     },
-    [dismissToastByKey, navigate, showNotice],
+    [dismissToastByKey, locale, navigate, showNotice, tr],
   );
 
   const refreshUnread = useCallback(
@@ -73,7 +81,7 @@ export function ReminderInboxProvider({ children }: { children: ReactNode }) {
         setUnread(rows);
         presentToasts(rows, Boolean(opts?.resurface));
       } catch {
-        setUnread([]);
+        /* keep last unread so a blip does not hide the inbox */
       }
     },
     [presentToasts],
@@ -91,20 +99,21 @@ export function ReminderInboxProvider({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => {
-    void refreshUnread({ resurface: true });
+    void refreshUnread();
     const tick = () => {
       void refreshUnread();
     };
-    const id = window.setInterval(tick, 60_000);
+    const id = window.setInterval(tick, POLL_MS);
     const onVis = () => {
-      if (document.visibilityState === "visible") {
-        void refreshUnread({ resurface: true });
-      }
+      if (document.visibilityState === "visible") tick();
     };
+    const onFocus = () => tick();
     document.addEventListener("visibilitychange", onVis);
+    window.addEventListener("focus", onFocus);
     return () => {
       window.clearInterval(id);
       document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("focus", onFocus);
     };
   }, [refreshUnread]);
 

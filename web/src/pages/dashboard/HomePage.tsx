@@ -11,6 +11,7 @@ import type { Pet, Reminder } from "../../types";
 import {
   formatReminderDateTime,
   isReminderOverdue,
+  petNamesLabel,
   reminderDisplayIso,
 } from "../../utils/reminderUtils";
 import { parsePetId } from "../../utils/petUtils";
@@ -172,7 +173,7 @@ export function HomePage() {
                   >
                     <span className="home-upcoming-item__title">{r.title}</span>
                     <span className="home-upcoming-item__meta">
-                      {r.all_pets ? tr("reminder_all_pets") : r.pet_name || tr("reminder_all_pets")}
+                      {petNamesLabel(r, tr("reminder_all_pets"))}
                       {" · "}
                       {formatReminderDateTime(reminderDisplayIso(r), locale)}
                       <span className="reminder-tz">{tr("reminder_msk")}</span>

@@ -110,6 +110,17 @@ export function reminderDisplayIso(reminder: Reminder): string {
   return reminder.remind_at_msk || reminder.remind_at;
 }
 
+export function petNamesLabel(
+  item: { all_pets?: boolean; pet_name?: string; pet_names?: string[] },
+  allPets: string,
+): string {
+  const names = (item.pet_names ?? []).map((n) => n.trim()).filter(Boolean);
+  if (names.length > 0) return names.join(", ");
+  const single = item.pet_name?.trim();
+  if (single) return single;
+  return allPets;
+}
+
 export function isReminderOverdue(reminder: Reminder): boolean {
   if (reminder.status !== "active") return false;
   const iso = reminder.remind_at || reminder.remind_at_msk;
