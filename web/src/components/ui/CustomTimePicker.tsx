@@ -8,6 +8,7 @@ import {
 } from "react";
 import { useLocale } from "../../context/LocaleContext";
 import { moscowDateTimeParts } from "../../utils/reminderUtils";
+import { AnchoredPopover } from "./AnchoredPopover";
 
 type CustomTimePickerProps = {
   value: string;
@@ -89,22 +90,6 @@ export function CustomTimePicker({
   useEffect(() => {
     if (!focused) setInputText(value || "");
   }, [value, focused]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onDocClick = (e: MouseEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const onEsc = (e: globalThis.KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("mousedown", onDocClick);
-    document.addEventListener("keydown", onEsc);
-    return () => {
-      document.removeEventListener("mousedown", onDocClick);
-      document.removeEventListener("keydown", onEsc);
-    };
-  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -201,57 +186,64 @@ export function CustomTimePicker({
         </button>
       </div>
 
-      {open ? (
-        <div className="custom-timepicker__popup" role="dialog" aria-labelledby={id}>
-          <div className="custom-timepicker__cols">
-            <div className="custom-timepicker__col" role="listbox" aria-label={tr("reminder_time")}>
-              {HOURS.map((hour) => (
-                <button
-                  key={hour}
-                  ref={parsed?.hours === hour ? hourRef : undefined}
-                  type="button"
-                  role="option"
-                  aria-selected={parsed?.hours === hour}
-                  className={[
-                    "custom-timepicker__cell",
-                    parsed?.hours === hour ? "custom-timepicker__cell--selected" : "",
-                  ]
-                    .filter(Boolean)
-                    .join(" ")}
-                  onClick={() => selectHour(hour)}
-                >
-                  {pad(hour)}
-                </button>
-              ))}
-            </div>
-            <div className="custom-timepicker__col" role="listbox">
-              {minuteOptions.map((minute) => (
-                <button
-                  key={minute}
-                  ref={parsed?.minutes === minute ? minuteRef : undefined}
-                  type="button"
-                  role="option"
-                  aria-selected={parsed?.minutes === minute}
-                  className={[
-                    "custom-timepicker__cell",
-                    parsed?.minutes === minute ? "custom-timepicker__cell--selected" : "",
-                  ]
-                    .filter(Boolean)
-                    .join(" ")}
-                  onClick={() => selectMinute(minute)}
-                >
-                  {pad(minute)}
-                </button>
-              ))}
-            </div>
+      <AnchoredPopover
+        open={open}
+        onClose={() => setOpen(false)}
+        anchorRef={rootRef}
+        className="custom-timepicker__popup"
+        align="end"
+        minWidth={168}
+        role="dialog"
+        labelledBy={id}
+      >
+        <div className="custom-timepicker__cols">
+          <div className="custom-timepicker__col" role="listbox" aria-label={tr("reminder_time")}>
+            {HOURS.map((hour) => (
+              <button
+                key={hour}
+                ref={parsed?.hours === hour ? hourRef : undefined}
+                type="button"
+                role="option"
+                aria-selected={parsed?.hours === hour}
+                className={[
+                  "custom-timepicker__cell",
+                  parsed?.hours === hour ? "custom-timepicker__cell--selected" : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+                onClick={() => selectHour(hour)}
+              >
+                {pad(hour)}
+              </button>
+            ))}
           </div>
-          <div className="custom-timepicker__footer">
-            <button type="button" className="custom-timepicker__now" onClick={selectNow}>
-              {tr("timepicker_now")}
-            </button>
+          <div className="custom-timepicker__col" role="listbox">
+            {minuteOptions.map((minute) => (
+              <button
+                key={minute}
+                ref={parsed?.minutes === minute ? minuteRef : undefined}
+                type="button"
+                role="option"
+                aria-selected={parsed?.minutes === minute}
+                className={[
+                  "custom-timepicker__cell",
+                  parsed?.minutes === minute ? "custom-timepicker__cell--selected" : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+                onClick={() => selectMinute(minute)}
+              >
+                {pad(minute)}
+              </button>
+            ))}
           </div>
         </div>
-      ) : null}
+        <div className="custom-timepicker__footer">
+          <button type="button" className="custom-timepicker__now" onClick={selectNow}>
+            {tr("timepicker_now")}
+          </button>
+        </div>
+      </AnchoredPopover>
     </div>
   );
 }

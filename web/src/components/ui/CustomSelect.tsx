@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
+import { AnchoredPopover } from "./AnchoredPopover";
 
 export type SelectOption = {
   value: string;
@@ -29,22 +30,6 @@ export function CustomSelect({
   const selected = options.find((o) => o.value === value);
   const label = selected?.label ?? placeholder;
 
-  useEffect(() => {
-    if (!open) return;
-    const onDocClick = (e: MouseEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const onEsc = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("mousedown", onDocClick);
-    document.addEventListener("keydown", onEsc);
-    return () => {
-      document.removeEventListener("mousedown", onDocClick);
-      document.removeEventListener("keydown", onEsc);
-    };
-  }, [open]);
-
   return (
     <div
       ref={rootRef}
@@ -66,31 +51,36 @@ export function CustomSelect({
           <path d="M5 7.5L10 12.5L15 7.5" fill="none" stroke="currentColor" strokeWidth="1.75" />
         </svg>
       </button>
-      {open ? (
-        <ul className="custom-select__menu" role="listbox" aria-labelledby={id}>
-          {options.map((opt) => (
-            <li key={opt.value || "__empty"} role="presentation">
-              <button
-                type="button"
-                role="option"
-                aria-selected={opt.value === value}
-                className={[
-                  "custom-select__option",
-                  opt.value === value ? "custom-select__option--active" : "",
-                ]
-                  .filter(Boolean)
-                  .join(" ")}
-                onClick={() => {
-                  onChange(opt.value);
-                  setOpen(false);
-                }}
-              >
-                {opt.label}
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      <AnchoredPopover
+        open={open}
+        onClose={() => setOpen(false)}
+        anchorRef={rootRef}
+        className="custom-select__menu"
+        matchWidth
+        role="listbox"
+        labelledBy={id}
+      >
+        {options.map((opt) => (
+          <button
+            key={opt.value || "__empty"}
+            type="button"
+            role="option"
+            aria-selected={opt.value === value}
+            className={[
+              "custom-select__option",
+              opt.value === value ? "custom-select__option--active" : "",
+            ]
+              .filter(Boolean)
+              .join(" ")}
+            onClick={() => {
+              onChange(opt.value);
+              setOpen(false);
+            }}
+          >
+            {opt.label}
+          </button>
+        ))}
+      </AnchoredPopover>
     </div>
   );
 }

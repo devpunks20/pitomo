@@ -6,6 +6,9 @@ import { AuthPage } from "./pages/AuthPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { LandingPage } from "./pages/LandingPage";
 import "./styles/dashboard.css";
+import "./styles/pets.css";
+import "./styles/reminders.css";
+import "./styles/mobile.css";
 
 export function App() {
   return (

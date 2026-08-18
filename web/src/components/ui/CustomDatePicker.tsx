@@ -8,6 +8,7 @@ import {
 } from "react";
 import { useLocale } from "../../context/LocaleContext";
 import type { Locale } from "../../types";
+import { AnchoredPopover } from "./AnchoredPopover";
 
 type CustomDatePickerProps = {
   value: string;
@@ -119,22 +120,6 @@ export function CustomDatePicker({
       setInputText(value ? formatDisplay(value, locale) : "");
     }
   }, [value, locale, focused]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onDocClick = (e: MouseEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const onEsc = (e: globalThis.KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("mousedown", onDocClick);
-    document.addEventListener("keydown", onEsc);
-    return () => {
-      document.removeEventListener("mousedown", onDocClick);
-      document.removeEventListener("keydown", onEsc);
-    };
-  }, [open]);
 
   useEffect(() => {
     if (parsed) {
@@ -254,73 +239,79 @@ export function CustomDatePicker({
         </button>
       </div>
 
-      {open ? (
-        <div className="custom-datepicker__popup" role="dialog" aria-labelledby={id}>
-          <div className="custom-datepicker__header">
-            <button type="button" className="custom-datepicker__nav" onClick={prevMonth} aria-label="Prev">
-              ‹
-            </button>
-            <span className="custom-datepicker__month">{monthLabel}</span>
-            <button type="button" className="custom-datepicker__nav" onClick={nextMonth} aria-label="Next">
-              ›
-            </button>
-          </div>
-          <div className="custom-datepicker__weekdays">
-            {weekdays.map((w) => (
-              <span key={w}>{w}</span>
-            ))}
-          </div>
-          <div className="custom-datepicker__grid">
-            {cells.map((day, i) =>
-              day == null ? (
-                <span key={`e-${i}`} className="custom-datepicker__cell custom-datepicker__cell--empty" />
-              ) : (
-                <button
-                  key={`d-${day}-${i}`}
-                  type="button"
-                  className={[
-                    "custom-datepicker__cell",
-                    value === toISO(new Date(viewYear, viewMonth, day))
-                      ? "custom-datepicker__cell--selected"
-                      : "",
-                    toISO(new Date(viewYear, viewMonth, day)) === toISO(today)
-                      ? "custom-datepicker__cell--today"
-                      : "",
-                  ]
-                    .filter(Boolean)
-                    .join(" ")}
-                  onClick={() => selectDay(day)}
-                >
-                  {day}
-                </button>
-              ),
-            )}
-          </div>
-          <div className="custom-datepicker__footer">
-            <button
-              type="button"
-              className="custom-datepicker__clear"
-              onClick={() => {
-                onChange("");
-                setInputText("");
-                setOpen(false);
-              }}
-            >
-              {tr("datepicker_clear")}
-            </button>
-            <button
-              type="button"
-              className="custom-datepicker__today"
-              onClick={() => {
-                onChange(toISO(today));
-                setOpen(false);
-              }}
-            >
-              {tr("datepicker_today")}
-            </button>
-          </div>
+      <AnchoredPopover
+        open={open}
+        onClose={() => setOpen(false)}
+        anchorRef={rootRef}
+        className="custom-datepicker__popup"
+        minWidth={280}
+        role="dialog"
+        labelledBy={id}
+      >
+        <div className="custom-datepicker__header">
+          <button type="button" className="custom-datepicker__nav" onClick={prevMonth} aria-label="Prev">
+            ‹
+          </button>
+          <span className="custom-datepicker__month">{monthLabel}</span>
+          <button type="button" className="custom-datepicker__nav" onClick={nextMonth} aria-label="Next">
+            ›
+          </button>
         </div>
-      ) : null}
+        <div className="custom-datepicker__weekdays">
+          {weekdays.map((w) => (
+            <span key={w}>{w}</span>
+          ))}
+        </div>
+        <div className="custom-datepicker__grid">
+          {cells.map((day, i) =>
+            day == null ? (
+              <span key={`e-${i}`} className="custom-datepicker__cell custom-datepicker__cell--empty" />
+            ) : (
+              <button
+                key={`d-${day}-${i}`}
+                type="button"
+                className={[
+                  "custom-datepicker__cell",
+                  value === toISO(new Date(viewYear, viewMonth, day))
+                    ? "custom-datepicker__cell--selected"
+                    : "",
+                  toISO(new Date(viewYear, viewMonth, day)) === toISO(today)
+                    ? "custom-datepicker__cell--today"
+                    : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+                onClick={() => selectDay(day)}
+              >
+                {day}
+              </button>
+            ),
+          )}
+        </div>
+        <div className="custom-datepicker__footer">
+          <button
+            type="button"
+            className="custom-datepicker__clear"
+            onClick={() => {
+              onChange("");
+              setInputText("");
+              setOpen(false);
+            }}
+          >
+            {tr("datepicker_clear")}
+          </button>
+          <button
+            type="button"
+            className="custom-datepicker__today"
+            onClick={() => {
+              onChange(toISO(today));
+              setOpen(false);
+            }}
+          >
+            {tr("datepicker_today")}
+          </button>
+        </div>
+      </AnchoredPopover>
     </div>
   );
 }

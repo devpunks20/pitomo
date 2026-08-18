@@ -11,6 +11,8 @@ type PetCardProps = {
 
 export function PetCard({ pet, index = 0 }: PetCardProps) {
   const { locale } = useLocale();
+  const age = formatAge(pet.birth_date, locale);
+  const meta = [pet.species, age !== "—" ? age : ""].filter(Boolean).join(" · ");
 
   return (
     <motion.div
@@ -28,7 +30,7 @@ export function PetCard({ pet, index = 0 }: PetCardProps) {
         </div>
         <div className="pet-card__body">
           <h3>{pet.name}</h3>
-          <p className="muted">{formatAge(pet.birth_date, locale)}</p>
+          <p className="muted pet-card__meta">{meta || "—"}</p>
         </div>
       </Link>
     </motion.div>

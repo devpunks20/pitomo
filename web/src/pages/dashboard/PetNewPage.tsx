@@ -42,7 +42,7 @@ export function PetNewPage() {
   };
 
   return (
-    <div>
+    <div className="pet-form-page">
       <header className="page-header">
         <h1>{tr("pet_new")}</h1>
       </header>

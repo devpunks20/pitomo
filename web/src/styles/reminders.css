@@ -1,0 +1,575 @@
+/* Reminders + home dashboard blocks. Mobile breakpoint: 720px. */
+
+.reminder-tz {
+  margin-left: 0.3em;
+  font-size: 0.68em;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  vertical-align: super;
+  line-height: 1;
+}
+
+.reminder-when {
+  display: inline;
+}
+
+/* —— Suggestions —— */
+.reminder-section-title {
+  margin: 0 0 0.65rem;
+  font-size: 0.95rem;
+}
+
+.reminder-suggestions-wrap {
+  margin-bottom: 1.15rem;
+}
+
+.reminder-suggestions {
+  display: flex;
+  gap: 0.65rem;
+  overflow-x: auto;
+  padding-bottom: 0.2rem;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+
+.reminder-suggestion {
+  position: relative;
+  flex: 0 0 auto;
+  width: min(16rem, 78vw);
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: stretch;
+}
+
+.reminder-suggestion__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  padding: 0.85rem 1rem;
+  text-align: left;
+  color: inherit;
+  min-height: 44px;
+}
+
+.reminder-suggestion__body strong {
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+
+.reminder-suggestion__dismiss {
+  flex-shrink: 0;
+  width: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 0;
+  color: var(--text-muted);
+  font-size: 1.35rem;
+  line-height: 1;
+  border-left: 1px solid var(--border);
+}
+
+.reminder-suggestion__dismiss:hover {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+/* —— Tabs —— */
+.reminder-tabs {
+  display: flex;
+  gap: 0.25rem;
+  margin-bottom: 1rem;
+  padding: 0.25rem;
+  width: 100%;
+  max-width: 28rem;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.reminder-tabs__btn {
+  flex: 1;
+  border: none;
+  background: transparent;
+  padding: 0.45rem 0.85rem;
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-weight: 600;
+  font-size: 0.9rem;
+  min-height: 44px;
+}
+
+.reminder-tabs__btn--active {
+  background: var(--bg-elevated);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+
+/* —— List cards —— */
+.reminder-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.reminder-card {
+  padding: 1rem 1.1rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.reminder-card--overdue {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  background: color-mix(in srgb, var(--accent-soft) 70%, var(--bg-elevated));
+}
+
+.reminder-card__main h3 {
+  margin: 0 0 0.2rem;
+  font-size: 1.05rem;
+  overflow-wrap: anywhere;
+}
+
+.reminder-card__pet,
+.reminder-card__when {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.reminder-card__when {
+  margin-top: 0.15rem;
+}
+
+.reminder-card__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.45rem;
+}
+
+.reminder-badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  white-space: nowrap;
+}
+
+.reminder-badge--soft {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.reminder-badge--overdue {
+  background: color-mix(in srgb, var(--accent) 85%, #7c2d12);
+  color: #fff;
+}
+
+.reminder-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.reminder-card__actions .btn {
+  flex: 1 1 auto;
+  min-height: 44px;
+}
+
+.reminder-empty-emoji {
+  position: static;
+  display: block;
+  font-size: 2.5rem;
+  margin: 0 auto 0.25rem;
+  filter: none;
+}
+
+.reminder-fab {
+  display: none;
+}
+
+.reminder-fab:hover,
+.reminder-fab:active {
+  transform: none;
+}
+
+/* —— Form —— */
+.reminder-inline {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  gap: 0.5rem;
+  align-items: start;
+}
+
+.reminder-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem 1rem;
+}
+
+.reminder-form-grid .form-field--wide {
+  grid-column: 1 / -1;
+}
+
+.reminder-form-datetime {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem 1rem;
+}
+
+.reminder-dialog {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+}
+
+.reminder-dialog__panel {
+  position: relative;
+  width: min(100%, 34rem);
+  max-height: min(92dvh, 46rem);
+  padding: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.reminder-dialog__head {
+  flex-shrink: 0;
+  padding: 1.2rem 1.35rem 0.65rem;
+}
+
+.reminder-dialog__head h3 {
+  margin: 0;
+}
+
+.reminder-dialog__form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+
+.reminder-dialog__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  overflow: auto;
+  padding: 0 1.35rem 1rem;
+  -webkit-overflow-scrolling: touch;
+}
+
+.reminder-dialog__actions {
+  flex-shrink: 0;
+  display: flex;
+  gap: 0.75rem;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  padding: 0.85rem 1.35rem 1.15rem;
+  border-top: 1px solid var(--border);
+  background: var(--bg-elevated);
+}
+
+.reminder-dialog__actions .btn {
+  min-height: 44px;
+}
+
+.reminder-dialog__body .custom-check {
+  min-height: 44px;
+}
+
+.reminder-inline input {
+  min-height: 44px;
+}
+
+/* —— Home blocks (scoped) —— */
+.home-panel__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.65rem;
+}
+
+.home-panel__head h3 {
+  margin: 0;
+}
+
+.home-panel__link {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--accent);
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.home-panel__link:hover {
+  text-decoration: underline;
+}
+
+.home-upcoming-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.home-upcoming-item {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.12rem;
+  min-height: 44px;
+  padding: 0.55rem 0;
+  color: inherit;
+  border-bottom: 1px solid var(--border);
+}
+
+.home-upcoming-list li:last-child .home-upcoming-item {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.home-upcoming-item__title {
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.home-upcoming-item__meta {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.home-upcoming-item--overdue {
+  padding-left: 0.65rem;
+  border-left: 3px solid var(--accent);
+}
+
+.home-page .home-panel {
+  min-height: 0;
+}
+
+@media (max-width: 719.98px) {
+  .reminders-page,
+  .home-page {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .reminders-page {
+    /* FAB clearance only — tab bar already in .app-content padding */
+    padding-bottom: calc(3.5rem + 1rem);
+  }
+
+  .reminders-page .page-header--row .btn {
+    display: none;
+  }
+
+  .reminders-page .page-header {
+    margin-bottom: 1rem;
+  }
+
+  .reminder-tabs {
+    max-width: none;
+  }
+
+  .reminder-suggestions {
+    flex-direction: column;
+    overflow: visible;
+    gap: 0.5rem;
+  }
+
+  .reminder-suggestion {
+    width: 100%;
+  }
+
+  .reminder-suggestion__body {
+    padding: 0.75rem 0.9rem;
+  }
+
+  .reminder-list {
+    gap: 0.6rem;
+  }
+
+  .reminder-card {
+    padding: 0.9rem 0.95rem 0.8rem;
+  }
+
+  .reminder-card__actions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.45rem;
+  }
+
+  .reminder-card__actions--single {
+    grid-template-columns: 1fr;
+  }
+
+  .reminder-card__actions .btn {
+    width: 100%;
+    padding-inline: 0.45rem;
+    font-size: 0.85rem;
+  }
+
+  .reminder-empty__text {
+    display: none;
+  }
+
+  .reminder-fab {
+    display: inline-flex;
+    position: fixed;
+    right: max(var(--page-pad), var(--safe-right));
+    bottom: calc(var(--tabbar-height) + 0.75rem);
+    z-index: 25;
+    width: 3.5rem;
+    height: 3.5rem;
+    min-width: 3.5rem;
+    min-height: 3.5rem;
+    padding: 0;
+    border-radius: 50%;
+    font-size: 1.65rem;
+    line-height: 1;
+    box-shadow: 0 10px 24px var(--accent-glow);
+  }
+
+  .reminder-form-grid,
+  .reminder-form-datetime {
+    grid-template-columns: 1fr;
+  }
+
+  .reminder-dialog {
+    padding: 0;
+    place-items: stretch;
+  }
+
+  .reminder-dialog__panel {
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+  }
+
+  .reminder-dialog__head {
+    padding: 1rem 1rem 0.5rem;
+    padding-top: max(1rem, env(safe-area-inset-top, 0px));
+  }
+
+  .reminder-dialog__body {
+    padding: 0 1rem 1rem;
+  }
+
+  .reminder-dialog__actions {
+    position: sticky;
+    bottom: 0;
+    padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .reminder-dialog__actions .btn {
+    flex: 1;
+  }
+
+  .home-page .home-pets-row {
+    display: flex;
+    grid-template-columns: none;
+    gap: 0.75rem;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    margin-inline: calc(-1 * var(--page-pad));
+    padding: 0 var(--page-pad) 0.15rem;
+    margin-bottom: 0.9rem;
+  }
+
+  .home-page .home-pets-row::-webkit-scrollbar {
+    display: none;
+  }
+
+  .home-page .home-pets-row > * {
+    flex: 0 0 min(17rem, 85%);
+    scroll-snap-align: start;
+    min-width: 0;
+  }
+
+  .home-page .home-pets-row .pet-card {
+    height: 100%;
+  }
+
+  .home-page .home-stats-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem;
+    margin-bottom: 0.85rem;
+  }
+
+  .home-page .home-stat-card {
+    min-height: 0;
+    padding: 0.6rem 0.4rem 0.55rem;
+    align-items: center;
+    text-align: center;
+    gap: 0.1rem;
+  }
+
+  .home-page .home-stat-card__value {
+    font-size: 1.25rem;
+  }
+
+  .home-page .home-stat-card .muted {
+    font-size: 0.68rem;
+    line-height: 1.2;
+  }
+
+  .home-page .home-panels {
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+  }
+
+  .home-page .home-panel {
+    padding: 0.85rem 0.95rem;
+    min-height: 0;
+  }
+
+  .home-page .home-vaccine-list {
+    gap: 0;
+  }
+
+  .home-page .home-vaccine-list li {
+    min-height: 44px;
+    justify-content: center;
+    padding: 0.45rem 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .home-page .home-vaccine-list li:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+}
+
+@media (min-width: 380px) and (max-width: 719.98px) {
+  .reminder-form-datetime {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reminder-fab {
+    transition: none;
+  }
+}

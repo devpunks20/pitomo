@@ -19,10 +19,10 @@ export function PetsPage() {
   }, []);
 
   return (
-    <div>
-      <header className="page-header page-header--row">
+    <div className="pets-page">
+      <header className="page-header pets-page__header">
         <h1>{tr("pets_title")}</h1>
-        <Link to="/app/pets/new" className="btn btn-primary">
+        <Link to="/app/pets/new" className="btn btn-primary pets-page__add">
           {tr("add_pet")}
         </Link>
       </header>

@@ -78,10 +78,10 @@ export function PetDetailPage() {
 
   if (editing) {
     return (
-      <div>
+      <div className="pet-form-page">
         <header className="page-header page-header--row">
           <h1>{tr("pet_edit")}: {pet.name}</h1>
-          <button type="button" className="btn btn-secondary" onClick={() => setEditing(false)}>
+          <button type="button" className="btn btn-secondary pet-form-page__header-cancel" onClick={() => setEditing(false)}>
             {tr("cancel")}
           </button>
         </header>
@@ -96,15 +96,15 @@ export function PetDetailPage() {
   }
 
   return (
-    <div>
-      <header className="page-header page-header--row">
+    <div className="pet-detail-page">
+      <header className="page-header pet-detail__header">
         <div>
           <Link to="/app/pets" className="page-back muted">
             ← {tr("back")}
           </Link>
           <h1>{pet.name}</h1>
         </div>
-        <div className="page-header__actions">
+        <div className="pet-detail__actions">
           <button type="button" className="btn btn-secondary" onClick={onDownloadPdf} disabled={pdfLoading}>
             {tr("download_pdf")}
           </button>
@@ -123,7 +123,7 @@ export function PetDetailPage() {
               <span aria-hidden="true">{speciesEmoji(pet.species)}</span>
             )}
           </div>
-          <div>
+          <div className="pet-detail__hero-copy">
             <p className="muted">
               {[pet.species, pet.breed].filter(Boolean).join(" · ") || "—"}
             </p>
@@ -168,7 +168,7 @@ export function PetDetailPage() {
                 .map((v, i) => (
                   <li key={i}>
                     <strong>{v.vaccine_name || "—"}</strong>
-                    <span className="muted">{v.date} · {v.vet}</span>
+                    <span className="muted">{[v.date, v.vet].filter(Boolean).join(" · ")}</span>
                   </li>
                 ))}
             </ul>
@@ -186,12 +186,28 @@ export function PetDetailPage() {
                 .map((t, i) => (
                   <li key={i}>
                     <strong>{t.product || t.type || "—"}</strong>
-                    <span className="muted">{t.date} · {t.substance}</span>
+                    <span className="muted">{[t.date, t.substance].filter(Boolean).join(" · ")}</span>
                   </li>
                 ))}
             </ul>
           )}
         </article>
+
+        {pet.surgeries.filter((s) => s.name || s.date).length > 0 ? (
+          <article className="card pet-detail__section">
+            <h3>{tr("section_surgeries")}</h3>
+            <ul className="pet-detail__records">
+              {pet.surgeries
+                .filter((s) => s.name || s.date)
+                .map((s, i) => (
+                  <li key={i}>
+                    <strong>{s.name || "—"}</strong>
+                    <span className="muted">{[s.date, s.vet].filter(Boolean).join(" · ")}</span>
+                  </li>
+                ))}
+            </ul>
+          </article>
+        ) : null}
 
         {pet.notes ? (
           <article className="card pet-detail__section">
@@ -201,8 +217,8 @@ export function PetDetailPage() {
         ) : null}
       </div>
 
-      <div className="page-actions page-actions--danger">
-        <button type="button" className="btn btn-danger btn-sm" onClick={() => setConfirmDelete(true)}>
+      <div className="page-actions page-actions--danger pet-detail__danger">
+        <button type="button" className="btn btn-danger" onClick={() => setConfirmDelete(true)}>
           {tr("delete")}
         </button>
       </div>

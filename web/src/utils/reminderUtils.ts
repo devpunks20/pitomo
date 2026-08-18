@@ -73,7 +73,7 @@ export function toMskIso(date: string, time: string): string {
   return `${date}T${hhmm}+03:00`;
 }
 
-export function formatReminderDateTime(iso: string, locale: Locale, mskLabel: string): string {
+export function formatReminderDateTime(iso: string, locale: Locale): string {
   const parts = iso.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
   let dt: Date | null = null;
   if (parts) {
@@ -98,13 +98,12 @@ export function formatReminderDateTime(iso: string, locale: Locale, mskLabel: st
     }
   }
   if (!dt || Number.isNaN(dt.getTime())) return "—";
-  const formatted = new Intl.DateTimeFormat(localeMap[locale], {
+  return new Intl.DateTimeFormat(localeMap[locale], {
     day: "numeric",
     month: "short",
     hour: "2-digit",
     minute: "2-digit",
   }).format(dt);
-  return `${formatted} ${mskLabel}`;
 }
 
 export function reminderDisplayIso(reminder: Reminder): string {

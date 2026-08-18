@@ -160,7 +160,7 @@ export function RemindersPage() {
   }, [reminders, tab]);
 
   return (
-    <div>
+    <div className="reminders-page">
       <header className="page-header page-header--row">
         <h1>{tr("nav_reminders")}</h1>
         <button type="button" className="btn btn-primary" onClick={() => openCreate()}>
@@ -234,7 +234,7 @@ export function RemindersPage() {
               🔔
             </span>
             <h2>{tr("reminder_empty_title")}</h2>
-            <p className="muted">{tr("reminder_empty_text")}</p>
+            <p className="muted reminder-empty__text">{tr("reminder_empty_text")}</p>
             <button type="button" className="btn btn-primary" onClick={() => openCreate()}>
               {tr("reminder_empty_cta")}
             </button>
@@ -254,60 +254,56 @@ export function RemindersPage() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: Math.min(i, 8) * 0.03 }}
               >
-                <div className="reminder-card__top">
-                  <div>
-                    <h3>{reminder.title}</h3>
-                    <p className="muted">
-                      {petLabel(reminder)} ·{" "}
-                      {formatReminderDateTime(reminderDisplayIso(reminder), locale, tr("reminder_msk"))}
-                    </p>
+                <div className="reminder-card__main">
+                  <h3>{reminder.title}</h3>
+                  <p className="reminder-card__pet">{petLabel(reminder)}</p>
+                  <p className="reminder-card__when">
+                    <span className="reminder-when">
+                      {formatReminderDateTime(reminderDisplayIso(reminder), locale)}
+                      <span className="reminder-tz">{tr("reminder_msk")}</span>
+                    </span>
+                  </p>
+                  <div className="reminder-card__badges">
+                    <span className="reminder-badge">{tr(reminderTypeKey(reminder.type))}</span>
+                    {overdue ? (
+                      <span className="reminder-badge reminder-badge--overdue">
+                        {tr("reminder_overdue")}
+                      </span>
+                    ) : null}
+                    {reminder.once ? (
+                      <span className="reminder-badge reminder-badge--soft">{tr("reminder_badge_once")}</span>
+                    ) : reminder.interval_value && reminder.interval_unit ? (
+                      <span className="reminder-badge reminder-badge--soft">
+                        {tr("reminder_every", {
+                          value: reminder.interval_value,
+                          unit: tr(reminderUnitKey(reminder.interval_unit)),
+                        })}
+                      </span>
+                    ) : null}
+                    {reminder.notify_before_value && reminder.notify_before_unit ? (
+                      <span className="reminder-badge reminder-badge--soft">
+                        {tr("reminder_lead_badge", {
+                          value: reminder.notify_before_value,
+                          unit: tr(reminderUnitKey(reminder.notify_before_unit)),
+                        })}
+                      </span>
+                    ) : null}
                   </div>
-                  <span className="reminder-badge">{tr(reminderTypeKey(reminder.type))}</span>
                 </div>
-                <div className="reminder-card__badges">
-                  {reminder.once ? (
-                    <span className="reminder-badge reminder-badge--soft">{tr("reminder_badge_once")}</span>
-                  ) : reminder.interval_value && reminder.interval_unit ? (
-                    <span className="reminder-badge reminder-badge--soft">
-                      {tr("reminder_every", {
-                        value: reminder.interval_value,
-                        unit: tr(reminderUnitKey(reminder.interval_unit)),
-                      })}
-                    </span>
-                  ) : null}
-                  {reminder.notify_before_value && reminder.notify_before_unit ? (
-                    <span className="reminder-badge reminder-badge--soft">
-                      {tr("reminder_lead_badge", {
-                        value: reminder.notify_before_value,
-                        unit: tr(reminderUnitKey(reminder.notify_before_unit)),
-                      })}
-                    </span>
-                  ) : null}
-                </div>
-                <div className="reminder-card__actions">
+                <div
+                  className={`reminder-card__actions ${tab === "completed" ? "reminder-card__actions--single" : ""}`}
+                >
                   {tab === "active" ? (
                     <>
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        onClick={() => onComplete(reminder)}
-                      >
+                      <button type="button" className="btn btn-secondary" onClick={() => onComplete(reminder)}>
                         {tr("reminder_done")}
                       </button>
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm"
-                        onClick={() => openEdit(reminder)}
-                      >
-                        {tr("edit_pet")}
+                      <button type="button" className="btn btn-secondary" onClick={() => openEdit(reminder)}>
+                        {tr("reminder_edit_action")}
                       </button>
                     </>
                   ) : null}
-                  <button
-                    type="button"
-                    className="btn btn-danger btn-sm"
-                    onClick={() => setToDelete(reminder)}
-                  >
+                  <button type="button" className="btn btn-danger" onClick={() => setToDelete(reminder)}>
                     {tr("delete")}
                   </button>
                 </div>
@@ -316,6 +312,15 @@ export function RemindersPage() {
           })}
         </div>
       )}
+
+      <button
+        type="button"
+        className="btn btn-primary reminder-fab"
+        aria-label={tr("reminder_create")}
+        onClick={() => openCreate()}
+      >
+        +
+      </button>
 
       <ReminderFormDialog
         open={formOpen}

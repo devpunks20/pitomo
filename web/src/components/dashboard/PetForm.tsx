@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent, type FormEvent } from "react";
+import { useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import { CustomDatePicker } from "../ui/CustomDatePicker";
 import { CustomSelect } from "../ui/CustomSelect";
 import { FormField } from "../ui/FormField";
@@ -19,6 +19,22 @@ import {
 } from "../../utils/petFormFields";
 import { resolveErrorCode } from "../../utils/errors";
 import { useLocale } from "../../context/LocaleContext";
+
+function FormSubcard({ children, onRemove }: { children: ReactNode; onRemove?: () => void }) {
+  const { tr } = useLocale();
+  return (
+    <div className="pet-form__subcard">
+      {onRemove ? (
+        <div className="pet-form__subcard-head">
+          <button type="button" className="btn btn-ghost pet-form__remove" onClick={onRemove}>
+            {tr("remove_block")}
+          </button>
+        </div>
+      ) : null}
+      {children}
+    </div>
+  );
+}
 
 type PetFormProps = {
   initial?: PetPayload;
@@ -181,10 +197,10 @@ export function PetForm({ initial, initialPhotoFile, onSubmit, onCancel, submitL
                   <span aria-hidden="true">🐾</span>
                 )}
               </div>
-              <label className="btn btn-secondary btn-sm">
+              <span className="btn btn-secondary pet-form__photo-btn">
                 {photoPreview ? tr("change_photo") : tr("upload_photo")}
-                <input type="file" accept="image/*" hidden onChange={onPhotoChange} />
-              </label>
+              </span>
+              <input type="file" accept="image/*" hidden onChange={onPhotoChange} />
             </div>
           </FormField>
         </div>
@@ -211,7 +227,14 @@ export function PetForm({ initial, initialPhotoFile, onSubmit, onCancel, submitL
       <section className="pet-form__section card">
         <h3>{tr("section_vaccinations")}</h3>
         {form.vaccinations.map((v, i) => (
-          <div key={v.id ?? i} className="pet-form__block">
+          <FormSubcard
+            key={v.id ?? i}
+            onRemove={
+              form.vaccinations.length > 1
+                ? () => update("vaccinations", form.vaccinations.filter((_, idx) => idx !== i))
+                : undefined
+            }
+          >
             <div className="pet-form__grid">
               <FormField label={tr("field_vaccine_name")}>
                 <input
@@ -242,25 +265,11 @@ export function PetForm({ initial, initialPhotoFile, onSubmit, onCancel, submitL
                 <input value={v.vet} onChange={(e) => updateVaccination(i, { vet: e.target.value })} />
               </FormField>
             </div>
-            {form.vaccinations.length > 1 ? (
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                onClick={() =>
-                  update(
-                    "vaccinations",
-                    form.vaccinations.filter((_, idx) => idx !== i),
-                  )
-                }
-              >
-                {tr("remove_block")}
-              </button>
-            ) : null}
-          </div>
+          </FormSubcard>
         ))}
         <button
           type="button"
-          className="btn btn-secondary btn-sm"
+          className="btn btn-secondary pet-form__add"
           onClick={() =>
             update("vaccinations", [...form.vaccinations, { ...emptyVaccination(), id: uid() }])
           }
@@ -272,7 +281,14 @@ export function PetForm({ initial, initialPhotoFile, onSubmit, onCancel, submitL
       <section className="pet-form__section card">
         <h3>{tr("section_treatments")}</h3>
         {form.treatments.map((t, i) => (
-          <div key={t.id ?? i} className="pet-form__block">
+          <FormSubcard
+            key={t.id ?? i}
+            onRemove={
+              form.treatments.length > 1
+                ? () => update("treatments", form.treatments.filter((_, idx) => idx !== i))
+                : undefined
+            }
+          >
             <div className="pet-form__grid">
               <FormField label={tr("field_type")}>
                 <CustomSelect
@@ -304,25 +320,11 @@ export function PetForm({ initial, initialPhotoFile, onSubmit, onCancel, submitL
                 />
               </FormField>
             </div>
-            {form.treatments.length > 1 ? (
-              <button
-                type="button"
-                className="btn btn-ghost btn-sm"
-                onClick={() =>
-                  update(
-                    "treatments",
-                    form.treatments.filter((_, idx) => idx !== i),
-                  )
-                }
-              >
-                {tr("remove_block")}
-              </button>
-            ) : null}
-          </div>
+          </FormSubcard>
         ))}
         <button
           type="button"
-          className="btn btn-secondary btn-sm"
+          className="btn btn-secondary pet-form__add"
           onClick={() =>
             update("treatments", [...form.treatments, { ...emptyTreatment(), id: uid() }])
           }
@@ -339,7 +341,10 @@ export function PetForm({ initial, initialPhotoFile, onSubmit, onCancel, submitL
           </p>
         ) : null}
         {form.surgeries.map((s, i) => (
-          <div key={s.id ?? i} className="pet-form__block">
+          <FormSubcard
+            key={s.id ?? i}
+            onRemove={() => update("surgeries", form.surgeries.filter((_, idx) => idx !== i))}
+          >
             <div className="pet-form__grid">
               <FormField label={tr("field_surgery_name")}>
                 <input value={s.name} onChange={(e) => updateSurgery(i, { name: e.target.value })} />
@@ -358,18 +363,11 @@ export function PetForm({ initial, initialPhotoFile, onSubmit, onCancel, submitL
                 <textarea value={s.notes} onChange={(e) => updateSurgery(i, { notes: e.target.value })} rows={2} />
               </FormField>
             </div>
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={() => update("surgeries", form.surgeries.filter((_, idx) => idx !== i))}
-            >
-              {tr("remove_block")}
-            </button>
-          </div>
+          </FormSubcard>
         ))}
         <button
           type="button"
-          className="btn btn-secondary btn-sm"
+          className="btn btn-secondary pet-form__add"
           onClick={() =>
             update("surgeries", [...form.surgeries, { id: uid(), name: "", date: "", vet: "", notes: "" }])
           }

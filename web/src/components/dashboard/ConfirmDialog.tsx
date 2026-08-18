@@ -25,8 +25,12 @@ export function ConfirmDialog({
     <div className="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
       <button type="button" className="confirm-dialog__backdrop" aria-label={cancelLabel} onClick={onCancel} />
       <div className="confirm-dialog__panel card">
-        <h3 id="confirm-title">{title}</h3>
-        <p className="muted">{message}</p>
+        <div className="confirm-dialog__header">
+          <h3 id="confirm-title">{title}</h3>
+        </div>
+        <div className="confirm-dialog__body">
+          <p className="muted">{message}</p>
+        </div>
         <div className="confirm-dialog__actions">
           <button type="button" className="btn btn-secondary" onClick={onCancel}>
             {cancelLabel}

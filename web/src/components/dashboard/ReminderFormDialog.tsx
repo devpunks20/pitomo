@@ -116,6 +116,15 @@ export function ReminderFormDialog({ open, pets, prefill, onClose, onSaved }: Re
     // eslint-disable-next-line react-hooks/exhaustive-deps -- open/prefill are the reset triggers
   }, [open, prefill]);
 
+  useEffect(() => {
+    if (!open) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [open]);
+
   const typeOptions = useMemo(
     () => REMINDER_TYPES.map((type) => ({ value: type, label: typeLabel(type) })),
     [tr],
@@ -224,105 +233,112 @@ export function ReminderFormDialog({ open, pets, prefill, onClose, onSaved }: Re
     <div className="reminder-dialog" role="dialog" aria-modal="true" aria-labelledby="reminder-form-title">
       <button type="button" className="confirm-dialog__backdrop" aria-label={tr("cancel")} onClick={onClose} />
       <div className="reminder-dialog__panel card">
-        <h3 id="reminder-form-title">{editing ? tr("reminder_edit") : tr("reminder_new")}</h3>
+        <div className="reminder-dialog__head">
+          <h3 id="reminder-form-title">{editing ? tr("reminder_edit") : tr("reminder_new")}</h3>
+        </div>
         <form className="reminder-dialog__form" onSubmit={onSubmit}>
-          <div className="pet-form__grid">
-            <FormField label={tr("reminder_type")}>
-              <CustomSelect value={form.type} onChange={onTypeChange} options={typeOptions} />
-            </FormField>
-            <FormField label={tr("reminder_pet")}>
-              <CustomSelect
-                value={form.petKey}
-                onChange={(v) => patch({ petKey: v })}
-                options={petOptions}
-              />
-            </FormField>
-            <FormField
-              label={tr("reminder_title_field")}
-              className="form-field--wide"
-              highlighted={highlighted === "title"}
+          <div className="reminder-dialog__body">
+            <div className="reminder-form-grid">
+              <FormField label={tr("reminder_type")}>
+                <CustomSelect value={form.type} onChange={onTypeChange} options={typeOptions} />
+              </FormField>
+              <FormField label={tr("reminder_pet")}>
+                <CustomSelect
+                  value={form.petKey}
+                  onChange={(v) => patch({ petKey: v })}
+                  options={petOptions}
+                />
+              </FormField>
+              <FormField
+                label={tr("reminder_title_field")}
+                className="form-field--wide"
+                highlighted={highlighted === "title"}
+              >
+                <input
+                  value={form.title}
+                  onChange={(e) => patch({ title: e.target.value })}
+                  required
+                />
+              </FormField>
+            </div>
+
+            <div className="reminder-form-datetime">
+              <FormField label={tr("field_date")} highlighted={highlighted === "datetime"}>
+                <CustomDatePicker value={form.date} onChange={(date) => patch({ date })} />
+              </FormField>
+              <FormField label={tr("reminder_time")} highlighted={highlighted === "datetime"}>
+                <CustomTimePicker value={form.time} onChange={(time) => patch({ time })} />
+              </FormField>
+            </div>
+
+            <CustomCheckbox checked={form.once} onChange={(once) => patch({ once })}>
+              {tr("reminder_once")}
+            </CustomCheckbox>
+
+            {form.once ? null : (
+              <FormField label={tr("reminder_interval")} highlighted={highlighted === "interval"}>
+                <div className="reminder-inline">
+                  <input
+                    type="number"
+                    min={1}
+                    step={1}
+                    inputMode="numeric"
+                    value={form.intervalValue}
+                    onChange={(e) => patch({ intervalValue: e.target.value })}
+                  />
+                  <CustomSelect
+                    value={form.intervalUnit}
+                    onChange={(v) => patch({ intervalUnit: v as ReminderIntervalUnit })}
+                    options={intervalUnitOptions}
+                  />
+                </div>
+              </FormField>
+            )}
+
+            <CustomCheckbox
+              checked={form.leadEnabled}
+              onChange={(leadEnabled) => patch({ leadEnabled })}
             >
-              <input
-                value={form.title}
-                onChange={(e) => patch({ title: e.target.value })}
-                required
+              {tr("reminder_lead")}
+            </CustomCheckbox>
+
+            {form.leadEnabled ? (
+              <div
+                className={["form-field", highlighted === "lead" ? "form-field--error" : ""]
+                  .filter(Boolean)
+                  .join(" ")}
+              >
+                <div className="reminder-inline">
+                  <input
+                    type="number"
+                    min={1}
+                    step={1}
+                    inputMode="numeric"
+                    value={form.leadValue}
+                    onChange={(e) => patch({ leadValue: e.target.value })}
+                    aria-label={tr("reminder_lead")}
+                  />
+                  <CustomSelect
+                    value={form.leadUnit}
+                    onChange={(v) => patch({ leadUnit: v as ReminderLeadUnit })}
+                    options={leadUnitOptions}
+                  />
+                </div>
+              </div>
+            ) : null}
+
+            <FormField label={tr("field_notes")} className="form-field--wide">
+              <textarea
+                rows={3}
+                value={form.notes}
+                onChange={(e) => patch({ notes: e.target.value })}
               />
             </FormField>
-            <FormField label={tr("field_date")} highlighted={highlighted === "datetime"}>
-              <CustomDatePicker value={form.date} onChange={(date) => patch({ date })} />
-            </FormField>
-            <FormField label={`${tr("reminder_time")} · ${tr("reminder_msk")}`} highlighted={highlighted === "datetime"}>
-              <CustomTimePicker value={form.time} onChange={(time) => patch({ time })} />
-            </FormField>
+
+            {error ? <p className="form-error">{error}</p> : null}
           </div>
 
-          <CustomCheckbox checked={form.once} onChange={(once) => patch({ once })}>
-            {tr("reminder_once")}
-          </CustomCheckbox>
-
-          {form.once ? null : (
-            <FormField label={tr("reminder_interval")} highlighted={highlighted === "interval"}>
-              <div className="reminder-inline">
-                <input
-                  type="number"
-                  min={1}
-                  step={1}
-                  inputMode="numeric"
-                  value={form.intervalValue}
-                  onChange={(e) => patch({ intervalValue: e.target.value })}
-                />
-                <CustomSelect
-                  value={form.intervalUnit}
-                  onChange={(v) => patch({ intervalUnit: v as ReminderIntervalUnit })}
-                  options={intervalUnitOptions}
-                />
-              </div>
-            </FormField>
-          )}
-
-          <CustomCheckbox
-            checked={form.leadEnabled}
-            onChange={(leadEnabled) => patch({ leadEnabled })}
-          >
-            {tr("reminder_lead")}
-          </CustomCheckbox>
-
-          {form.leadEnabled ? (
-            <div
-              className={["form-field", highlighted === "lead" ? "form-field--error" : ""]
-                .filter(Boolean)
-                .join(" ")}
-            >
-              <div className="reminder-inline">
-                <input
-                  type="number"
-                  min={1}
-                  step={1}
-                  inputMode="numeric"
-                  value={form.leadValue}
-                  onChange={(e) => patch({ leadValue: e.target.value })}
-                  aria-label={tr("reminder_lead")}
-                />
-                <CustomSelect
-                  value={form.leadUnit}
-                  onChange={(v) => patch({ leadUnit: v as ReminderLeadUnit })}
-                  options={leadUnitOptions}
-                />
-              </div>
-            </div>
-          ) : null}
-
-          <FormField label={tr("field_notes")} className="form-field--wide">
-            <textarea
-              rows={3}
-              value={form.notes}
-              onChange={(e) => patch({ notes: e.target.value })}
-            />
-          </FormField>
-
-          {error ? <p className="form-error">{error}</p> : null}
-
-          <div className="pet-form__actions">
+          <div className="reminder-dialog__actions">
             <button type="button" className="btn btn-secondary" onClick={onClose}>
               {tr("cancel")}
             </button>

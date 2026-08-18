@@ -95,7 +95,7 @@ export function HomePage() {
 
   if (pets.length === 0) {
     return (
-      <div>
+      <div className="home-page">
         <header className="page-header">
           <h1>{tr("greeting", { name: displayName(user) })}</h1>
         </header>
@@ -105,7 +105,7 @@ export function HomePage() {
   }
 
   return (
-    <div>
+    <div className="home-page">
       <header className="page-header">
         <h1>{tr("greeting", { name: displayName(user) })}</h1>
       </header>
@@ -162,15 +162,19 @@ export function HomePage() {
           {upcoming.length === 0 ? (
             <p className="muted">{tr("home_no_events")}</p>
           ) : (
-            <ul className="home-vaccine-list">
+            <ul className="home-upcoming-list">
               {upcoming.map((r) => (
-                <li key={r.id} className={isReminderOverdue(r) ? "home-upcoming-item--overdue" : ""}>
-                  <Link to="/app/reminders" className="home-upcoming-item">
-                    <strong>{r.title}</strong>
-                    <span className="muted">
+                <li key={r.id}>
+                  <Link
+                    to="/app/reminders"
+                    className={`home-upcoming-item ${isReminderOverdue(r) ? "home-upcoming-item--overdue" : ""}`}
+                  >
+                    <span className="home-upcoming-item__title">{r.title}</span>
+                    <span className="home-upcoming-item__meta">
                       {r.all_pets ? tr("reminder_all_pets") : r.pet_name || tr("reminder_all_pets")}
                       {" · "}
-                      {formatReminderDateTime(reminderDisplayIso(r), locale, tr("reminder_msk"))}
+                      {formatReminderDateTime(reminderDisplayIso(r), locale)}
+                      <span className="reminder-tz">{tr("reminder_msk")}</span>
                     </span>
                   </Link>
                 </li>
@@ -185,7 +189,9 @@ export function HomePage() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.3 }}
         >
-          <h3>{tr("home_recent_vaccines")}</h3>
+          <div className="home-panel__head">
+            <h3>{tr("home_recent_vaccines")}</h3>
+          </div>
           {recentVaccines.length === 0 ? (
             <p className="muted">{tr("home_no_vaccines")}</p>
           ) : (

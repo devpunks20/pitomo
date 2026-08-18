@@ -1,0 +1,436 @@
+/*
+  Pitomo dashboard — phone chrome and shared controls.
+
+  Contract (also declared on :root in dashboard.css)
+    phone:   max-width 719px
+    tablet:  720px–959px
+    desktop: min-width 960px
+
+    --page-pad     16px on phones
+    --touch-min    44px
+    --safe-*       env(safe-area-inset-*)
+    --keyboard-inset  set by AppShell
+    --topbar-height / --tabbar-height
+
+  Nav <720px: compact top bar (logo + profile avatar)
+              + bottom tabs (home, pets, reminders, settings).
+  Dialogs <720px: full-screen sheet, sticky actions.
+  Sibling pages: use these variables for FAB / sticky bars / padding.
+*/
+
+@media (max-width: 719px) {
+  html.pitomo-app {
+    --page-pad: 16px;
+    --topbar-height: calc(52px + var(--safe-top));
+    --tabbar-height: calc(64px + var(--safe-bottom));
+  }
+}
+
+.app-shell--phone {
+  --topbar-height: calc(52px + var(--safe-top));
+  --tabbar-height: calc(64px + var(--safe-bottom));
+  grid-template-columns: 1fr;
+  grid-template-rows: auto 1fr;
+  min-height: 100dvh;
+  min-height: 100svh;
+}
+
+.app-shell--phone .app-sidebar {
+  display: none;
+}
+
+.app-shell--phone .app-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: var(--topbar-height);
+  padding: var(--safe-top) max(var(--page-pad), var(--safe-right)) 0.5rem max(var(--page-pad), var(--safe-left));
+  border-bottom: 1px solid var(--border);
+  background: var(--header-bg);
+  backdrop-filter: blur(16px);
+  position: sticky;
+  top: 0;
+  z-index: 30;
+}
+
+.app-topbar__brand {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch-min);
+  min-width: 0;
+}
+
+.app-topbar__profile {
+  display: grid;
+  place-items: center;
+  min-width: var(--touch-min);
+  min-height: var(--touch-min);
+  border-radius: 999px;
+}
+
+.app-topbar__profile--active {
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.app-topbar__avatar {
+  width: 2.25rem;
+  height: 2.25rem;
+}
+
+.app-shell--phone .app-main {
+  min-width: 0;
+}
+
+.app-shell--phone .app-content {
+  padding: var(--page-pad);
+  padding-left: max(var(--page-pad), var(--safe-left));
+  padding-right: max(var(--page-pad), var(--safe-right));
+  padding-bottom: calc(var(--page-pad) + var(--tabbar-height));
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+.app-shell--phone .app-tabbar {
+  display: flex;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  gap: 0.15rem;
+  padding: 0.2rem var(--safe-left) var(--safe-bottom) var(--safe-right);
+  padding-left: max(0.25rem, var(--safe-left));
+  padding-right: max(0.25rem, var(--safe-right));
+  background: color-mix(in srgb, var(--bg-elevated) 92%, transparent);
+  backdrop-filter: blur(18px);
+  border-top: 1px solid var(--border);
+}
+
+.app-tabbar__link {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: var(--touch-min);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.12rem;
+  padding: 0.4rem 0.15rem 0.35rem;
+  border-radius: 0.75rem;
+  color: var(--text-muted);
+  font-size: 0.65rem;
+  font-weight: 650;
+  line-height: 1.15;
+  text-align: center;
+  text-decoration: none;
+  touch-action: manipulation;
+}
+
+.app-tabbar__icon {
+  font-size: 1.2rem;
+  line-height: 1;
+}
+
+.app-tabbar__label {
+  max-width: 100%;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.app-tabbar__link--active {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* Page chrome */
+@media (max-width: 719px) {
+  .page-header {
+    margin-bottom: 1rem;
+  }
+
+  .page-header h1 {
+    font-size: 1.35rem;
+    overflow-wrap: anywhere;
+  }
+
+  .page-header--row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+  }
+
+  .page-header--row > .btn,
+  .page-header__actions {
+    width: 100%;
+  }
+
+  .page-header__actions .btn {
+    flex: 1;
+    min-height: var(--touch-min);
+  }
+
+  .page-back {
+    min-height: var(--touch-min);
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .dashboard-grid,
+  .dashboard-actions,
+  .home-panels {
+    grid-template-columns: 1fr;
+  }
+
+  .dashboard-card--photo,
+  .dashboard-card--info,
+  .dashboard-card--actions,
+  .dashboard-card--timeline,
+  .dashboard-card--chart {
+    grid-column: auto;
+  }
+
+  .btn-sm {
+    min-height: var(--touch-min);
+  }
+
+  .btn-ghost {
+    min-height: var(--touch-min);
+    min-width: var(--touch-min);
+    padding: 0.5rem 0.75rem;
+  }
+
+  .settings-card,
+  .profile-form {
+    max-width: none;
+  }
+
+  .pet-form__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .form-field input,
+  .form-field select,
+  .form-field textarea,
+  .custom-select__trigger,
+  .custom-datepicker__input,
+  .custom-timepicker__input {
+    font-size: 16px;
+  }
+}
+
+/* Shared controls: thumb-sized, popovers stay in view */
+.form-field input,
+.form-field select {
+  min-height: var(--touch-min);
+}
+
+.form-field textarea {
+  min-height: calc(var(--touch-min) * 2);
+}
+
+.custom-select__trigger,
+.custom-datepicker__control,
+.custom-timepicker__control {
+  min-height: var(--touch-min);
+}
+
+.custom-datepicker__toggle,
+.custom-timepicker__toggle {
+  width: var(--touch-min);
+  height: var(--touch-min);
+  margin: -0.35rem -0.45rem -0.35rem 0;
+}
+
+.custom-select__option {
+  min-height: var(--touch-min);
+  display: flex;
+  align-items: center;
+}
+
+.custom-datepicker__nav {
+  width: var(--touch-min);
+  height: var(--touch-min);
+}
+
+.custom-datepicker__cell {
+  min-height: var(--touch-min);
+  aspect-ratio: auto;
+}
+
+.custom-datepicker__clear,
+.custom-datepicker__today,
+.custom-timepicker__now {
+  min-height: var(--touch-min);
+  padding: 0.35rem 0.6rem;
+}
+
+.custom-timepicker__cell {
+  min-height: var(--touch-min);
+}
+
+.custom-check {
+  min-height: var(--touch-min);
+  align-items: center;
+}
+
+.custom-check__input {
+  width: 1.375rem;
+  height: 1.375rem;
+}
+
+.popover {
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+.custom-select__menu,
+.custom-datepicker__popup,
+.custom-timepicker__popup {
+  position: fixed;
+  top: auto;
+  left: auto;
+  right: auto;
+  min-width: 0;
+  max-height: none;
+  box-sizing: border-box;
+}
+
+.custom-select__menu {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.custom-timepicker__cols,
+.custom-timepicker__col {
+  max-height: none;
+}
+
+.custom-timepicker__cols {
+  height: min(16rem, 50dvh);
+}
+
+.custom-timepicker__col {
+  height: 100%;
+}
+
+/* Dialogs: full-screen sheet on phones */
+.confirm-dialog,
+.reminder-dialog {
+  z-index: var(--z-dialog);
+}
+
+.confirm-dialog__header h3,
+.confirm-dialog__panel h3 {
+  margin: 0;
+}
+
+.confirm-dialog__body {
+  min-width: 0;
+}
+
+.confirm-dialog__body p {
+  margin: 0.5rem 0 0;
+}
+
+@media (max-width: 719px) {
+  .confirm-dialog,
+  .reminder-dialog {
+    padding: 0;
+    display: flex;
+    align-items: stretch;
+    justify-content: stretch;
+    place-items: stretch;
+  }
+
+  .confirm-dialog__panel,
+  .reminder-dialog__panel {
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    height: 100svh;
+    max-height: 100dvh;
+    max-height: 100svh;
+    border-radius: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: none;
+  }
+
+  .confirm-dialog__header,
+  .reminder-dialog__head {
+    flex-shrink: 0;
+    padding: calc(var(--safe-top) + 0.85rem) var(--page-pad) 0.75rem;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .confirm-dialog__body,
+  .reminder-dialog__body {
+    flex: 1;
+    overflow: auto;
+    padding: 1rem var(--page-pad);
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .confirm-dialog__actions,
+  .reminder-dialog__actions {
+    flex-shrink: 0;
+    display: flex;
+    gap: 0.65rem;
+    margin-top: 0;
+    padding: 0.75rem var(--page-pad) calc(0.75rem + var(--safe-bottom) + var(--keyboard-inset));
+    border-top: 1px solid var(--border);
+    background: var(--bg-elevated);
+    justify-content: stretch;
+  }
+
+  .confirm-dialog__actions .btn,
+  .reminder-dialog__actions .btn {
+    flex: 1;
+    min-height: var(--touch-min);
+  }
+}
+
+body:has(.confirm-dialog),
+body:has(.reminder-dialog) {
+  overflow: hidden;
+}
+
+/* Sit above the tab bar; siblings may also use --tabbar-height */
+@media (max-width: 719px) {
+  html.pitomo-app .pet-form__actions {
+    bottom: var(--tabbar-height);
+  }
+
+  html.pitomo-app .reminder-fab {
+    bottom: calc(var(--tabbar-height) + 0.75rem);
+  }
+
+  html.pitomo-app .toast-container {
+    right: max(1rem, var(--safe-right));
+    bottom: calc(var(--tabbar-height) + 0.75rem);
+    left: max(1rem, var(--safe-left));
+    align-items: stretch;
+  }
+
+  html.pitomo-app .toast {
+    max-width: none;
+  }
+}
+
+@media (min-width: 720px) and (max-width: 959px) {
+  .home-panels {
+    grid-template-columns: 1fr;
+  }
+
+  .dashboard-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
