@@ -63,6 +63,9 @@ type reminderInput struct {
 }
 
 func (h *RemindersHandler) List(w http.ResponseWriter, r *http.Request) {
+	// status=active → upcoming schedules (not due-fired / still status=active).
+	// Frontend Active = this list + GET /reminder-notifications?status=unread.
+	// Frontend Готово = GET /reminder-notifications?status=read (not status=completed).
 	userID := middleware.UserIDFromContext(r.Context())
 	status := strings.TrimSpace(r.URL.Query().Get("status"))
 	if status == "" {
@@ -601,25 +604,27 @@ func presentReminder(r *models.Reminder, pets map[int64]string, allNames []strin
 		t := reminders.TruncateUTC(*r.CompletedAt)
 		r.CompletedAt = &t
 	}
+	r.PetName, r.PetNames = petDisplay(r.AllPets, r.PetID, pets, allNames)
+	if r.AllPets {
+		r.PetID = nil
+	}
+}
+
+func petDisplay(allPets bool, petID *int64, pets map[int64]string, allNames []string) (string, []string) {
 	if allNames == nil {
 		allNames = []string{}
 	}
-	if r.AllPets {
-		r.PetID = nil
-		r.PetName = ""
+	if allPets {
 		copied := make([]string, len(allNames))
 		copy(copied, allNames)
-		r.PetNames = copied
-		return
+		return "", copied
 	}
-	if r.PetID != nil {
-		if name, ok := pets[*r.PetID]; ok {
-			r.PetName = name
-			r.PetNames = []string{name}
-			return
+	if petID != nil {
+		if name, ok := pets[*petID]; ok {
+			return name, []string{name}
 		}
 	}
-	r.PetNames = []string{}
+	return "", []string{}
 }
 
 func scanReminder(scan func(dest ...any) error) (models.Reminder, error) {

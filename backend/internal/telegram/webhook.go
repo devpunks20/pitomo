@@ -34,8 +34,13 @@ func (c *Client) endpoint(method string) string {
 }
 
 type apiResponse struct {
-	OK          bool   `json:"ok"`
-	Description string `json:"description"`
+	OK          bool            `json:"ok"`
+	Description string          `json:"description"`
+	Result      json.RawMessage `json:"result"`
+}
+
+type sentMessage struct {
+	MessageID int64 `json:"message_id"`
 }
 
 func (c *Client) DeleteWebhook(ctx context.Context, dropPendingUpdates bool) error {

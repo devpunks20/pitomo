@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"encoding/json"
 	"log"
 	"net/http"
@@ -8,25 +9,35 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/go-rshok/pitomo/backend/internal/apperrors"
 	"github.com/go-rshok/pitomo/backend/internal/auth"
 	"github.com/go-rshok/pitomo/backend/internal/config"
 	"github.com/go-rshok/pitomo/backend/internal/middleware"
+	"github.com/go-rshok/pitomo/backend/internal/reminders"
 	"github.com/go-rshok/pitomo/backend/internal/telegram"
 )
+
+type telegramBot interface {
+	SendMessage(ctx context.Context, chatID int64, text, parseMode string, replyMarkup any) (int64, error)
+	AnswerCallbackQuery(ctx context.Context, callbackQueryID, text string) error
+	EditMessageReplyMarkup(ctx context.Context, chatID, messageID int64, replyMarkup any) error
+}
 
 type AuthHandler struct {
 	auth *auth.Service
 	cfg  *config.Config
-	tg   *telegram.Client
+	tg   telegramBot
+	pool *pgxpool.Pool
 }
 
-func NewAuthHandler(authSvc *auth.Service, cfg *config.Config) *AuthHandler {
-	var tg *telegram.Client
-	if cfg.TelegramBotToken != "" {
+func NewAuthHandler(authSvc *auth.Service, cfg *config.Config, pool *pgxpool.Pool) *AuthHandler {
+	var tg telegramBot
+	if cfg != nil && cfg.TelegramBotToken != "" {
 		tg = telegram.NewClient(cfg.TelegramBotToken)
 	}
-	return &AuthHandler{auth: authSvc, cfg: cfg, tg: tg}
+	return &AuthHandler{auth: authSvc, cfg: cfg, tg: tg, pool: pool}
 }
 
 func (h *AuthHandler) Start(w http.ResponseWriter, r *http.Request) {
@@ -158,19 +169,34 @@ func (h *AuthHandler) UpdateMe(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, user)
 }
 
+type telegramUser struct {
+	ID        int64  `json:"id"`
+	Username  string `json:"username"`
+	FirstName string `json:"first_name"`
+	LastName  string `json:"last_name"`
+}
+
+type telegramChat struct {
+	ID int64 `json:"id"`
+}
+
+type telegramMessage struct {
+	MessageID int64         `json:"message_id"`
+	Text      string        `json:"text"`
+	Chat      *telegramChat `json:"chat"`
+	From      *telegramUser `json:"from"`
+}
+
+type telegramCallbackQuery struct {
+	ID      string           `json:"id"`
+	From    *telegramUser    `json:"from"`
+	Data    string           `json:"data"`
+	Message *telegramMessage `json:"message"`
+}
+
 type telegramUpdate struct {
-	Message *struct {
-		Text string `json:"text"`
-		Chat *struct {
-			ID int64 `json:"id"`
-		} `json:"chat"`
-		From *struct {
-			ID        int64  `json:"id"`
-			Username  string `json:"username"`
-			FirstName string `json:"first_name"`
-			LastName  string `json:"last_name"`
-		} `json:"from"`
-	} `json:"message"`
+	Message       *telegramMessage       `json:"message"`
+	CallbackQuery *telegramCallbackQuery `json:"callback_query"`
 }
 
 func (h *AuthHandler) Webhook(w http.ResponseWriter, r *http.Request) {
@@ -182,6 +208,11 @@ func (h *AuthHandler) Webhook(w http.ResponseWriter, r *http.Request) {
 	var update telegramUpdate
 	if err := json.NewDecoder(r.Body).Decode(&update); err != nil {
 		writeErrorCode(w, http.StatusBadRequest, apperrors.CodeInvalidPayload)
+		return
+	}
+	if update.CallbackQuery != nil {
+		h.handleReminderReadCallback(r.Context(), update.CallbackQuery)
+		w.WriteHeader(http.StatusOK)
 		return
 	}
 	if update.Message == nil || update.Message.From == nil {
@@ -224,11 +255,62 @@ func (h *AuthHandler) Webhook(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 }
 
+func (h *AuthHandler) handleReminderReadCallback(ctx context.Context, cb *telegramCallbackQuery) {
+	if cb == nil || cb.From == nil {
+		return
+	}
+	id, ok := reminders.ParseReadCallback(cb.Data)
+	locale := "ru"
+	if !ok {
+		h.answerCallback(ctx, cb, reminders.CallbackReadErrorText(locale), 0, 0)
+		return
+	}
+
+	res, err := reminders.HandleTelegramReadCallback(ctx, h.pool, strconv.FormatInt(cb.From.ID, 10), id)
+	if err != nil {
+		log.Printf("telegram reminder callback: %v", err)
+		h.answerCallback(ctx, cb, reminders.CallbackReadErrorText(locale), 0, 0)
+		return
+	}
+	locale = res.Locale
+	if res.Status == reminders.CallbackNotFound {
+		h.answerCallback(ctx, cb, reminders.CallbackReadErrorText(locale), 0, 0)
+		return
+	}
+
+	chatID := res.ChatID
+	messageID := res.MessageID
+	if cb.Message != nil {
+		if chatID == 0 && cb.Message.Chat != nil {
+			chatID = cb.Message.Chat.ID
+		}
+		if messageID == 0 {
+			messageID = cb.Message.MessageID
+		}
+	}
+	already := res.Status == reminders.CallbackAlreadyRead
+	h.answerCallback(ctx, cb, reminders.CallbackReadText(locale, already), chatID, messageID)
+}
+
+func (h *AuthHandler) answerCallback(ctx context.Context, cb *telegramCallbackQuery, text string, chatID, messageID int64) {
+	if h.tg == nil || cb == nil {
+		return
+	}
+	if err := h.tg.AnswerCallbackQuery(ctx, cb.ID, text); err != nil {
+		log.Printf("telegram answerCallbackQuery failed: %v", err)
+	}
+	if chatID != 0 && messageID != 0 {
+		if err := h.tg.EditMessageReplyMarkup(ctx, chatID, messageID, reminders.EmptyInlineKeyboard()); err != nil {
+			log.Printf("telegram editMessageReplyMarkup failed: %v", err)
+		}
+	}
+}
+
 func (h *AuthHandler) sendTelegramReply(r *http.Request, chatID int64, text string) {
 	if h.tg == nil {
 		return
 	}
-	if err := h.tg.SendMessage(r.Context(), chatID, text, "HTML"); err != nil {
+	if _, err := h.tg.SendMessage(r.Context(), chatID, text, "HTML", nil); err != nil {
 		log.Printf("telegram sendMessage failed: %v", err)
 	}
 }

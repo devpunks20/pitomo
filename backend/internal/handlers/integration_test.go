@@ -117,11 +117,12 @@ func setupTestEnv(t *testing.T) *testEnv {
 }
 
 func (e *testEnv) router() http.Handler {
-	authH := handlers.NewAuthHandler(e.authSvc, e.cfg)
+	authH := handlers.NewAuthHandler(e.authSvc, e.cfg, e.pool)
 	petsH := handlers.NewPetsHandler(e.pool, e.cfg, e.authSvc)
 	remindersH := handlers.NewRemindersHandler(e.pool)
 
 	r := chi.NewRouter()
+	r.Post("/tg/webhook", authH.Webhook)
 	r.Group(func(pr chi.Router) {
 		pr.Use(appmw.JWT(e.authSvc.Tokens()))
 		pr.Get("/me", authH.Me)
@@ -144,6 +145,11 @@ func (e *testEnv) router() http.Handler {
 			rr.Put("/{id}", remindersH.Update)
 			rr.Delete("/{id}", remindersH.Delete)
 			rr.Post("/{id}/complete", remindersH.Complete)
+		})
+		pr.Route("/reminder-notifications", func(nr chi.Router) {
+			nr.Get("/", remindersH.ListNotifications)
+			nr.Post("/{id}/read", remindersH.MarkNotificationRead)
+			nr.Delete("/{id}", remindersH.DeleteNotification)
 		})
 	})
 	return r
@@ -984,19 +990,32 @@ type fakeClock struct{ now time.Time }
 
 func (c *fakeClock) Now() time.Time { return c.now }
 
-type fakeSender struct {
-	msgs []struct {
-		ChatID int64
-		Text   string
-	}
+type sentMsg struct {
+	ChatID int64
+	Text   string
+	Markup any
 }
 
-func (f *fakeSender) SendMessage(_ context.Context, chatID int64, text, _ string) error {
-	f.msgs = append(f.msgs, struct {
-		ChatID int64
-		Text   string
-	}{chatID, text})
-	return nil
+type fakeSender struct {
+	msgs   []sentMsg
+	nextID int64
+}
+
+func (f *fakeSender) SendMessage(_ context.Context, chatID int64, text, _ string, markup any) (int64, error) {
+	f.nextID++
+	f.msgs = append(f.msgs, sentMsg{ChatID: chatID, Text: text, Markup: markup})
+	return f.nextID, nil
+}
+
+func notificationCount(t *testing.T, env *testEnv, reminderID int64) int {
+	t.Helper()
+	var n int
+	if err := env.pool.QueryRow(context.Background(), `
+		SELECT COUNT(*) FROM reminder_notifications WHERE reminder_id = $1
+	`, reminderID).Scan(&n); err != nil {
+		t.Fatalf("count notifications: %v", err)
+	}
+	return n
 }
 
 func TestReminderSchedulerDueAndRecurring(t *testing.T) {
@@ -1042,9 +1061,41 @@ func TestReminderSchedulerDueAndRecurring(t *testing.T) {
 		t.Fatalf("once status=%s completed=%v", status, completedAt)
 	}
 
+	var notifID int64
+	var kind string
+	var readAt *time.Time
+	var storedMsgID *int64
+	err = env.pool.QueryRow(ctx, `
+		SELECT id, kind, read_at, telegram_message_id
+		FROM reminder_notifications WHERE reminder_id = $1
+	`, onceID).Scan(&notifID, &kind, &readAt, &storedMsgID)
+	if err != nil {
+		t.Fatalf("due notification: %v", err)
+	}
+	if kind != "due" || readAt != nil || notifID <= 0 {
+		t.Fatalf("notification kind=%s read_at=%v id=%d", kind, readAt, notifID)
+	}
+	if storedMsgID == nil || *storedMsgID != 1 {
+		t.Fatalf("telegram_message_id = %v", storedMsgID)
+	}
+	markup, ok := sender.msgs[0].Markup.(*reminders.InlineKeyboardMarkup)
+	if !ok || markup == nil || len(markup.InlineKeyboard) != 1 || len(markup.InlineKeyboard[0]) != 1 {
+		t.Fatalf("markup = %#v", sender.msgs[0].Markup)
+	}
+	btn := markup.InlineKeyboard[0][0]
+	if btn.Text != "Прочитать" {
+		t.Fatalf("button text = %q", btn.Text)
+	}
+	if btn.CallbackData != reminders.FormatReadCallback(notifID) {
+		t.Fatalf("callback_data = %q want %q", btn.CallbackData, reminders.FormatReadCallback(notifID))
+	}
+
 	reminders.NewScheduler(env.pool, sender, "https://pitomo.example").WithClock(clock).Tick(ctx)
 	if len(sender.msgs) != 1 {
 		t.Fatalf("double due send: %d", len(sender.msgs))
+	}
+	if notificationCount(t, env, onceID) != 1 {
+		t.Fatalf("duplicate due notification")
 	}
 
 	remindAt := time.Date(2026, 8, 20, 15, 0, 0, 0, time.UTC)
@@ -1067,6 +1118,12 @@ func TestReminderSchedulerDueAndRecurring(t *testing.T) {
 	if len(sender.msgs) != 1 || !strings.Contains(sender.msgs[0].Text, "Скоро:") {
 		t.Fatalf("lead: %+v", sender.msgs)
 	}
+	if sender.msgs[0].Markup != nil {
+		t.Fatalf("lead must not have read button: %#v", sender.msgs[0].Markup)
+	}
+	if notificationCount(t, env, recID) != 0 {
+		t.Fatalf("lead created a readable notification")
+	}
 
 	sched.Tick(ctx)
 	if len(sender.msgs) != 1 {
@@ -1077,6 +1134,13 @@ func TestReminderSchedulerDueAndRecurring(t *testing.T) {
 	sched.Tick(ctx)
 	if len(sender.msgs) != 2 {
 		t.Fatalf("due after lead = %d", len(sender.msgs))
+	}
+	if notificationCount(t, env, recID) != 1 {
+		t.Fatalf("recurring due notification count")
+	}
+	dueMarkup, ok := sender.msgs[1].Markup.(*reminders.InlineKeyboardMarkup)
+	if !ok || dueMarkup == nil {
+		t.Fatalf("recurring due markup = %#v", sender.msgs[1].Markup)
 	}
 
 	var next time.Time
@@ -1092,5 +1156,170 @@ func TestReminderSchedulerDueAndRecurring(t *testing.T) {
 	}
 	if leadAfter != nil {
 		t.Fatalf("lead marker should reset, got %v", leadAfter)
+	}
+
+	clock.now = next.Add(time.Minute)
+	sched.Tick(ctx)
+	if notificationCount(t, env, recID) != 2 {
+		t.Fatalf("second due should create another unread notification, got %d", notificationCount(t, env, recID))
+	}
+}
+
+func TestReminderNotificationsReadAPI(t *testing.T) {
+	env := setupTestEnv(t)
+	ctx := context.Background()
+	pet := createTestPet(t, env, "Рекс", nil)
+
+	var reminderID, notifID int64
+	err := env.pool.QueryRow(ctx, `
+		INSERT INTO reminders (user_id, pet_id, type, title, remind_at, once, status)
+		VALUES ($1,$2,'vet','Осмотр',NOW(),true,'completed')
+		RETURNING id
+	`, env.userID, pet.ID).Scan(&reminderID)
+	if err != nil {
+		t.Fatalf("insert reminder: %v", err)
+	}
+	err = env.pool.QueryRow(ctx, `
+		INSERT INTO reminder_notifications (user_id, reminder_id, kind, title, body, pet_id, all_pets)
+		VALUES ($1,$2,'due','Осмотр','', $3, false)
+		RETURNING id
+	`, env.userID, reminderID, pet.ID).Scan(&notifID)
+	if err != nil {
+		t.Fatalf("insert notification: %v", err)
+	}
+
+	rec := env.do(t, http.MethodGet, "/reminder-notifications", nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET unread = %d %s", rec.Code, rec.Body.String())
+	}
+	var unread []models.ReminderNotification
+	if err := json.Unmarshal(rec.Body.Bytes(), &unread); err != nil || len(unread) != 1 {
+		t.Fatalf("unread: %v body=%s", err, rec.Body.String())
+	}
+	if unread[0].ID != notifID || unread[0].ReadAt != nil || unread[0].Kind != "due" || unread[0].PetName != "Рекс" {
+		t.Fatalf("unread item: %+v", unread[0])
+	}
+
+	rec = env.do(t, http.MethodPost, fmt.Sprintf("/reminder-notifications/%d/read", notifID), nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("POST read = %d %s", rec.Code, rec.Body.String())
+	}
+	var marked models.ReminderNotification
+	if err := json.Unmarshal(rec.Body.Bytes(), &marked); err != nil || marked.ReadAt == nil {
+		t.Fatalf("marked: %v body=%s", err, rec.Body.String())
+	}
+
+	rec = env.do(t, http.MethodPost, fmt.Sprintf("/reminder-notifications/%d/read", notifID), nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("POST read noop = %d %s", rec.Code, rec.Body.String())
+	}
+
+	rec = env.do(t, http.MethodGet, "/reminder-notifications?status=unread", nil)
+	unread = nil
+	_ = json.Unmarshal(rec.Body.Bytes(), &unread)
+	if len(unread) != 0 {
+		t.Fatalf("unread after read = %+v", unread)
+	}
+
+	rec = env.do(t, http.MethodGet, "/reminder-notifications?status=read", nil)
+	var readItems []models.ReminderNotification
+	if err := json.Unmarshal(rec.Body.Bytes(), &readItems); err != nil || len(readItems) != 1 || readItems[0].ID != notifID {
+		t.Fatalf("read list: %v body=%s", err, rec.Body.String())
+	}
+
+	rec = env.do(t, http.MethodPost, "/reminder-notifications/99999999/read", nil)
+	if rec.Code != http.StatusNotFound || decodeErrorCode(t, rec) != "REMINDER_NOTIFICATION_NOT_FOUND" {
+		t.Fatalf("missing notification: %d %s", rec.Code, rec.Body.String())
+	}
+
+	rec = env.do(t, http.MethodDelete, fmt.Sprintf("/reminder-notifications/%d", notifID), nil)
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("DELETE notification = %d %s", rec.Code, rec.Body.String())
+	}
+	rec = env.do(t, http.MethodGet, "/reminder-notifications?status=read", nil)
+	readItems = nil
+	_ = json.Unmarshal(rec.Body.Bytes(), &readItems)
+	if len(readItems) != 0 {
+		t.Fatalf("read list after delete = %+v", readItems)
+	}
+	rec = env.do(t, http.MethodDelete, fmt.Sprintf("/reminder-notifications/%d", notifID), nil)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("DELETE missing = %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func (e *testEnv) postWebhook(t *testing.T, body any) *httptest.ResponseRecorder {
+	t.Helper()
+	raw, err := json.Marshal(body)
+	if err != nil {
+		t.Fatalf("marshal webhook: %v", err)
+	}
+	req := httptest.NewRequest(http.MethodPost, "/tg/webhook", bytes.NewReader(raw))
+	req.Header.Set("Content-Type", "application/json")
+	rec := httptest.NewRecorder()
+	e.router().ServeHTTP(rec, req)
+	return rec
+}
+
+func TestTelegramCallbackMarksNotificationRead(t *testing.T) {
+	env := setupTestEnv(t)
+	ctx := context.Background()
+	chatID := time.Now().UnixNano() % 1_000_000_000_000
+	if _, err := env.pool.Exec(ctx, `UPDATE users SET tg_id = $2, locale = 'ru' WHERE id = $1`, env.userID, fmt.Sprintf("%d", chatID)); err != nil {
+		t.Fatalf("set tg_id: %v", err)
+	}
+
+	var notifID int64
+	err := env.pool.QueryRow(ctx, `
+		INSERT INTO reminder_notifications (user_id, kind, title, telegram_chat_id, telegram_message_id)
+		VALUES ($1,'due','Осмотр',$2,15)
+		RETURNING id
+	`, env.userID, chatID).Scan(&notifID)
+	if err != nil {
+		t.Fatalf("insert notification: %v", err)
+	}
+
+	payload := map[string]any{
+		"callback_query": map[string]any{
+			"id": "cbq-1",
+			"from": map[string]any{
+				"id":         chatID,
+				"first_name": "Test",
+			},
+			"data": reminders.FormatReadCallback(notifID),
+			"message": map[string]any{
+				"message_id": 15,
+				"chat":       map[string]any{"id": chatID},
+				"text":       "🔔 Напоминание",
+			},
+		},
+	}
+	rec := env.postWebhook(t, payload)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("callback = %d %s", rec.Code, rec.Body.String())
+	}
+
+	var readAt *time.Time
+	if err := env.pool.QueryRow(ctx, `SELECT read_at FROM reminder_notifications WHERE id = $1`, notifID).Scan(&readAt); err != nil {
+		t.Fatal(err)
+	}
+	if readAt == nil {
+		t.Fatal("callback should set read_at")
+	}
+
+	rec = env.postWebhook(t, payload)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("second callback = %d", rec.Code)
+	}
+
+	rec = env.postWebhook(t, map[string]any{
+		"callback_query": map[string]any{
+			"id":   "cbq-missing",
+			"from": map[string]any{"id": chatID, "first_name": "Test"},
+			"data": "rn:99999999",
+		},
+	})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("missing callback = %d", rec.Code)
 	}
 }

@@ -39,6 +39,7 @@ export const ERROR_CODES = [
   "INVALID_REMINDER_TIME",
   "INVALID_REMINDER_INTERVAL",
   "INVALID_REMINDER_PET",
+  "REMINDER_NOTIFICATION_NOT_FOUND",
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

@@ -17,7 +17,7 @@ const (
 )
 
 type Sender interface {
-	SendMessage(ctx context.Context, chatID int64, text, parseMode string) error
+	SendMessage(ctx context.Context, chatID int64, text, parseMode string, replyMarkup any) (messageID int64, err error)
 }
 
 type Clock interface {
@@ -80,6 +80,7 @@ type dueRow struct {
 	PetID             *int64
 	AllPets           bool
 	Title             string
+	Notes             string
 	RemindAt          time.Time
 	Once              bool
 	IntervalValue     *int
@@ -108,7 +109,7 @@ func (s *Scheduler) Tick(ctx context.Context) {
 	defer tx.Rollback(ctx)
 
 	rows, err := tx.Query(ctx, `
-		SELECT r.id, r.user_id, r.pet_id, r.all_pets, r.title, r.remind_at,
+		SELECT r.id, r.user_id, r.pet_id, r.all_pets, r.title, r.notes, r.remind_at,
 		       r.once, r.interval_value, r.interval_unit,
 		       r.notify_before_value, r.notify_before_unit,
 		       r.lead_sent_for, r.due_sent_for,
@@ -129,7 +130,7 @@ func (s *Scheduler) Tick(ctx context.Context) {
 	for rows.Next() {
 		var row dueRow
 		if err := rows.Scan(
-			&row.ID, &row.UserID, &row.PetID, &row.AllPets, &row.Title, &row.RemindAt,
+			&row.ID, &row.UserID, &row.PetID, &row.AllPets, &row.Title, &row.Notes, &row.RemindAt,
 			&row.Once, &row.IntervalValue, &row.IntervalUnit,
 			&row.NotifyBeforeValue, &row.NotifyBeforeUnit,
 			&row.LeadSentFor, &row.DueSentFor,
@@ -196,7 +197,7 @@ func (s *Scheduler) processOne(ctx context.Context, tx pgx.Tx, now time.Time, ro
 	if sendLead {
 		if chatOK {
 			msg := FormatNotification(row.Locale, KindLead, row.Title, petLabel, row.RemindAt, s.publicBaseURL)
-			if err := s.send(ctx, chatID, msg); err != nil {
+			if _, err := s.send(ctx, chatID, msg, nil); err != nil {
 				return err
 			}
 		}
@@ -206,12 +207,21 @@ func (s *Scheduler) processOne(ctx context.Context, tx pgx.Tx, now time.Time, ro
 	}
 
 	if sendDue {
+		notifID, err := InsertDueNotification(ctx, tx, row.UserID, row.ID, row.Title, row.Notes, row.PetID, row.AllPets)
+		if err != nil {
+			return err
+		}
 		if chatOK {
 			msg := FormatNotification(row.Locale, KindDue, row.Title, petLabel, row.RemindAt, s.publicBaseURL)
-			if err := s.send(ctx, chatID, msg); err != nil {
+			msgID, sendErr := s.send(ctx, chatID, msg, ReadButtonMarkup(row.Locale, notifID))
+			if sendErr != nil {
+				_ = DeleteNotification(ctx, tx, notifID)
 				if sendLead {
 					_ = persist()
 				}
+				return sendErr
+			}
+			if err := SetNotificationTelegram(ctx, tx, notifID, chatID, msgID); err != nil {
 				return err
 			}
 		}
@@ -231,11 +241,11 @@ func (s *Scheduler) processOne(ctx context.Context, tx pgx.Tx, now time.Time, ro
 	return persist()
 }
 
-func (s *Scheduler) send(ctx context.Context, chatID int64, text string) error {
+func (s *Scheduler) send(ctx context.Context, chatID int64, text string, replyMarkup any) (int64, error) {
 	if s.sender == nil || chatID == 0 {
-		return nil
+		return 0, nil
 	}
-	return s.sender.SendMessage(ctx, chatID, text, "HTML")
+	return s.sender.SendMessage(ctx, chatID, text, "HTML", replyMarkup)
 }
 
 func parseChatID(tgID string) (int64, bool) {

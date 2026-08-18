@@ -134,3 +134,20 @@ export type ReminderSuggestion = {
   source: string;
   source_date?: string;
 };
+
+export type ReminderNotificationStatus = "unread" | "read" | "all";
+
+export type ReminderNotification = {
+  id: number;
+  reminder_id: number | null;
+  kind: string;
+  title: string;
+  body: string;
+  pet_id: number | null;
+  all_pets: boolean;
+  pet_name?: string;
+  pet_names?: string[];
+  fired_at: string;
+  read_at: string | null;
+  created_at: string;
+};

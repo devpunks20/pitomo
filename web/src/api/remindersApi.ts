@@ -1,4 +1,11 @@
-import type { Reminder, ReminderPayload, ReminderStatus, ReminderSuggestion } from "../types";
+import type {
+  Reminder,
+  ReminderNotification,
+  ReminderNotificationStatus,
+  ReminderPayload,
+  ReminderStatus,
+  ReminderSuggestion,
+} from "../types";
 import { apiJson } from "./client";
 
 function unwrapList<T>(data: T[] | { reminders?: T[]; items?: T[] } | null | undefined): T[] {
@@ -49,4 +56,44 @@ export async function fetchReminderSuggestions(): Promise<ReminderSuggestion[]> 
   if (!data) return [];
   if (Array.isArray(data)) return data;
   return data.suggestions ?? data.items ?? [];
+}
+
+function unwrapNotifications(
+  data:
+    | ReminderNotification[]
+    | {
+        notifications?: ReminderNotification[];
+        items?: ReminderNotification[];
+        reminder_notifications?: ReminderNotification[];
+      }
+    | null
+    | undefined,
+): ReminderNotification[] {
+  if (!data) return [];
+  if (Array.isArray(data)) return data;
+  return data.notifications ?? data.items ?? data.reminder_notifications ?? [];
+}
+
+export async function fetchReminderNotifications(
+  status: ReminderNotificationStatus = "unread",
+): Promise<ReminderNotification[]> {
+  const data = await apiJson<
+    | ReminderNotification[]
+    | {
+        notifications?: ReminderNotification[];
+        items?: ReminderNotification[];
+        reminder_notifications?: ReminderNotification[];
+      }
+  >(`/reminder-notifications?status=${status}`);
+  return unwrapNotifications(data);
+}
+
+export async function markReminderNotificationRead(id: number): Promise<ReminderNotification | undefined> {
+  return apiJson<ReminderNotification | undefined>(`/reminder-notifications/${id}/read`, {
+    method: "POST",
+  });
+}
+
+export async function deleteReminderNotification(id: number): Promise<void> {
+  await apiJson<void>(`/reminder-notifications/${id}`, { method: "DELETE" });
 }

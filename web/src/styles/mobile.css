@@ -14,7 +14,8 @@
 
   Nav <720px: compact top bar (logo + profile avatar)
               + bottom tabs (home, pets, reminders, settings).
-  Dialogs <720px: full-screen sheet, sticky actions.
+  Dialogs <720px: reminder CREATE form is a full-screen sheet.
+  Confirm dialogs stay a compact centered popup on all widths.
   Sibling pages: use these variables for FAB / sticky bars / padding.
 */
 
@@ -319,7 +320,7 @@
   height: 100%;
 }
 
-/* Dialogs: full-screen sheet on phones */
+/* Reminder CREATE form: full-screen sheet on phones. Confirms stay compact. */
 .confirm-dialog,
 .reminder-dialog {
   z-index: var(--z-dialog);
@@ -339,7 +340,6 @@
 }
 
 @media (max-width: 719px) {
-  .confirm-dialog,
   .reminder-dialog {
     padding: 0;
     display: flex;
@@ -348,7 +348,6 @@
     place-items: stretch;
   }
 
-  .confirm-dialog__panel,
   .reminder-dialog__panel {
     width: 100%;
     max-width: none;
@@ -364,14 +363,12 @@
     box-shadow: none;
   }
 
-  .confirm-dialog__header,
   .reminder-dialog__head {
     flex-shrink: 0;
     padding: calc(var(--safe-top) + 0.85rem) var(--page-pad) 0.75rem;
     border-bottom: 1px solid var(--border);
   }
 
-  .confirm-dialog__body,
   .reminder-dialog__body {
     flex: 1;
     overflow: auto;
@@ -379,7 +376,6 @@
     -webkit-overflow-scrolling: touch;
   }
 
-  .confirm-dialog__actions,
   .reminder-dialog__actions {
     flex-shrink: 0;
     display: flex;
@@ -391,8 +387,62 @@
     justify-content: stretch;
   }
 
-  .confirm-dialog__actions .btn,
   .reminder-dialog__actions .btn {
+    flex: 1;
+    min-height: var(--touch-min);
+  }
+
+  .confirm-dialog,
+  .confirm-dialog--compact {
+    padding: max(1rem, var(--safe-top)) max(1rem, var(--safe-right)) max(1rem, var(--safe-bottom))
+      max(1rem, var(--safe-left));
+    display: grid;
+    place-items: center;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .confirm-dialog__panel,
+  .confirm-dialog--compact .confirm-dialog__panel {
+    width: min(100%, 22rem);
+    max-width: min(22rem, calc(100vw - 2rem));
+    height: auto;
+    max-height: min(85dvh, 32rem);
+    border-radius: 1rem;
+    padding: 1.15rem 1.2rem 1.1rem;
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+    box-shadow: var(--shadow-hover);
+  }
+
+  .confirm-dialog__header,
+  .confirm-dialog--compact .confirm-dialog__header {
+    flex-shrink: 0;
+    padding: 0;
+    border-bottom: none;
+  }
+
+  .confirm-dialog__body,
+  .confirm-dialog--compact .confirm-dialog__body {
+    flex: 0 1 auto;
+    overflow: visible;
+    padding: 0;
+  }
+
+  .confirm-dialog__actions,
+  .confirm-dialog--compact .confirm-dialog__actions {
+    flex-shrink: 0;
+    display: flex;
+    gap: 0.65rem;
+    margin-top: 1rem;
+    padding: 0;
+    border-top: none;
+    background: transparent;
+    justify-content: stretch;
+  }
+
+  .confirm-dialog__actions .btn {
     flex: 1;
     min-height: var(--touch-min);
   }

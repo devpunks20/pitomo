@@ -1,8 +1,10 @@
 import { motion } from "framer-motion";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { ApiError } from "../../api/client";
 import {
-  completeReminder,
   deleteReminder,
+  deleteReminderNotification,
+  fetchReminderNotifications,
   fetchReminderSuggestions,
   fetchReminders,
 } from "../../api/remindersApi";
@@ -10,8 +12,9 @@ import { fetchPets } from "../../api/petsApi";
 import { ConfirmDialog } from "../../components/dashboard/ConfirmDialog";
 import { ReminderFormDialog } from "../../components/dashboard/ReminderFormDialog";
 import { useLocale } from "../../context/LocaleContext";
+import { useReminderInbox } from "../../context/ReminderInboxContext";
 import { useToast } from "../../context/ToastContext";
-import type { Pet, Reminder, ReminderSuggestion, ReminderStatus } from "../../types";
+import type { Locale, Pet, Reminder, ReminderNotification, ReminderSuggestion, ReminderStatus } from "../../types";
 import {
   formatReminderDateTime,
   isReminderOverdue,
@@ -23,12 +26,27 @@ import {
   writeDismissedSuggestions,
 } from "../../utils/reminderUtils";
 
+type PendingDelete =
+  | { kind: "reminder"; id: number; title: string }
+  | { kind: "notification"; id: number; title: string };
+
+function petNamesLabel(
+  item: { all_pets: boolean; pet_name?: string; pet_names?: string[] },
+  allPets: string,
+): string {
+  if (item.all_pets) return allPets;
+  if (item.pet_names && item.pet_names.length > 0) return item.pet_names.join(", ");
+  return item.pet_name || allPets;
+}
+
 export function RemindersPage() {
   const { tr, locale } = useLocale();
   const { showErrorFrom } = useToast();
+  const { unread, markRead, refreshUnread } = useReminderInbox();
 
   const [pets, setPets] = useState<Pet[]>([]);
   const [reminders, setReminders] = useState<Reminder[]>([]);
+  const [readNotifs, setReadNotifs] = useState<ReminderNotification[]>([]);
   const [suggestions, setSuggestions] = useState<ReminderSuggestion[]>([]);
   const [dismissed, setDismissed] = useState<string[]>(() => readDismissedSuggestions());
   const [tab, setTab] = useState<ReminderStatus>("active");
@@ -37,15 +55,38 @@ export function RemindersPage() {
   const [prefill, setPrefill] = useState<{ reminder?: Reminder; suggestion?: ReminderSuggestion } | null>(
     null,
   );
-  const [toDelete, setToDelete] = useState<Reminder | null>(null);
+  const [toDelete, setToDelete] = useState<PendingDelete | null>(null);
 
-  const loadReminders = useCallback(
-    async (status: ReminderStatus, silent = false) => {
+  const loadUpcoming = useCallback(
+    async (silent = false) => {
       try {
-        const rows = await fetchReminders(status);
+        const rows = await fetchReminders("active");
         setReminders(rows);
       } catch (e) {
-        if (!silent) showErrorFrom(e);
+        if (!silent) {
+          setReminders([]);
+          showErrorFrom(e);
+        }
+      }
+    },
+    [showErrorFrom],
+  );
+
+  const loadRead = useCallback(
+    async (silent = false) => {
+      try {
+        const rows = await fetchReminderNotifications("read");
+        setReadNotifs(rows);
+      } catch (e) {
+        setReadNotifs([]);
+        if (silent) return;
+        if (
+          e instanceof ApiError &&
+          (e.status === 404 || e.code === "NOT_FOUND" || e.code === "ENDPOINT_NOT_FOUND")
+        ) {
+          return;
+        }
+        showErrorFrom(e);
       }
     },
     [showErrorFrom],
@@ -63,15 +104,10 @@ export function RemindersPage() {
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    fetchReminders(tab)
-      .then((rows) => {
-        if (!cancelled) setReminders(rows);
-      })
-      .catch((e) => {
-        if (!cancelled) {
-          showErrorFrom(e);
-          setReminders([]);
-        }
+    const load = tab === "completed" ? loadRead() : loadUpcoming();
+    Promise.resolve(load)
+      .catch(() => {
+        if (!cancelled && tab === "active") setReminders([]);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -79,11 +115,16 @@ export function RemindersPage() {
     return () => {
       cancelled = true;
     };
-  }, [tab, showErrorFrom]);
+  }, [tab, loadRead, loadUpcoming]);
 
   useEffect(() => {
     const tick = () => {
-      void loadReminders(tab, true);
+      if (tab === "completed") {
+        void loadRead(true);
+      } else {
+        void loadUpcoming(true);
+        void refreshUnread();
+      }
     };
     const id = window.setInterval(tick, 60_000);
     const onVis = () => {
@@ -94,7 +135,7 @@ export function RemindersPage() {
       window.clearInterval(id);
       document.removeEventListener("visibilitychange", onVis);
     };
-  }, [loadReminders, tab]);
+  }, [loadRead, loadUpcoming, refreshUnread, tab]);
 
   const visibleSuggestions = useMemo(
     () => suggestions.filter((s) => !dismissed.includes(suggestionKey(s))),
@@ -121,13 +162,12 @@ export function RemindersPage() {
   const onSaved = async () => {
     setFormOpen(false);
     setPrefill(null);
-    await loadReminders(tab);
+    await loadUpcoming(true);
   };
 
-  const onComplete = async (reminder: Reminder) => {
+  const onRead = async (notification: ReminderNotification) => {
     try {
-      await completeReminder(reminder.id);
-      await loadReminders(tab, true);
+      await markRead(notification.id);
     } catch (e) {
       showErrorFrom(e);
     }
@@ -136,28 +176,43 @@ export function RemindersPage() {
   const onConfirmDelete = async () => {
     if (!toDelete) return;
     try {
-      await deleteReminder(toDelete.id);
-      setToDelete(null);
-      await loadReminders(tab, true);
+      if (toDelete.kind === "reminder") {
+        await deleteReminder(toDelete.id);
+        setToDelete(null);
+        await loadUpcoming(true);
+      } else {
+        await deleteReminderNotification(toDelete.id);
+        setToDelete(null);
+        await loadRead(true);
+      }
     } catch (e) {
       showErrorFrom(e);
     }
   };
 
-  const petLabel = (reminder: Reminder) => {
-    if (reminder.all_pets) return tr("reminder_all_pets");
-    return reminder.pet_name || tr("reminder_all_pets");
-  };
+  const allPetsLabel = tr("reminder_all_pets");
 
-  const sorted = useMemo(() => {
-    const copy = [...reminders];
-    if (tab === "completed") {
-      return copy.sort((a, b) =>
-        (b.completed_at || reminderDisplayIso(b)).localeCompare(a.completed_at || reminderDisplayIso(a)),
-      );
-    }
-    return copy.sort((a, b) => reminderDisplayIso(a).localeCompare(reminderDisplayIso(b)));
-  }, [reminders, tab]);
+  const upcoming = useMemo(() => {
+    const unreadReminderIds = new Set(
+      unread.map((n) => n.reminder_id).filter((id): id is number => id != null),
+    );
+    return [...reminders]
+      .filter((r) => !unreadReminderIds.has(r.id))
+      .sort((a, b) => reminderDisplayIso(a).localeCompare(reminderDisplayIso(b)));
+  }, [reminders, unread]);
+
+  const sortedUnread = useMemo(
+    () => [...unread].sort((a, b) => (b.fired_at || "").localeCompare(a.fired_at || "")),
+    [unread],
+  );
+
+  const sortedRead = useMemo(
+    () => [...readNotifs].sort((a, b) => (b.fired_at || b.read_at || "").localeCompare(a.fired_at || a.read_at || "")),
+    [readNotifs],
+  );
+
+  const activeEmpty = sortedUnread.length === 0 && upcoming.length === 0;
+  const completedEmpty = sortedRead.length === 0;
 
   return (
     <div className="reminders-page">
@@ -220,43 +275,64 @@ export function RemindersPage() {
         </button>
       </div>
 
-      {loading ? (
+      {loading && ((tab === "completed" && completedEmpty) || (tab === "active" && activeEmpty)) ? (
         <p className="muted">{tr("loading")}</p>
-      ) : sorted.length === 0 ? (
-        tab === "active" ? (
-          <motion.div
-            className="empty-pets empty-pets--compact"
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35 }}
-          >
-            <span className="reminder-empty-emoji" aria-hidden="true">
-              🔔
-            </span>
-            <h2>{tr("reminder_empty_title")}</h2>
-            <p className="muted reminder-empty__text">{tr("reminder_empty_text")}</p>
-            <button type="button" className="btn btn-primary" onClick={() => openCreate()}>
-              {tr("reminder_empty_cta")}
-            </button>
-          </motion.div>
-        ) : (
-          <p className="muted">{tr("reminder_empty_completed")}</p>
-        )
-      ) : (
+      ) : tab === "active" && activeEmpty ? (
+        <motion.div
+          className="empty-pets empty-pets--compact"
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35 }}
+        >
+          <span className="reminder-empty-emoji" aria-hidden="true">
+            🔔
+          </span>
+          <h2>{tr("reminder_empty_title")}</h2>
+          <p className="muted reminder-empty__text">{tr("reminder_empty_text")}</p>
+          <button type="button" className="btn btn-primary" onClick={() => openCreate()}>
+            {tr("reminder_empty_cta")}
+          </button>
+        </motion.div>
+      ) : tab === "completed" && completedEmpty ? (
+        <p className="muted">{tr("reminder_empty_completed")}</p>
+      ) : tab === "active" ? (
         <div className="reminder-list">
-          {sorted.map((reminder, i) => {
+          {sortedUnread.map((notification, i) => (
+            <NotificationCard
+              key={`n-${notification.id}`}
+              notification={notification}
+              locale={locale}
+              petLabel={petNamesLabel(notification, allPetsLabel)}
+              msk={tr("reminder_msk")}
+              index={i}
+              unread
+              readLabel={tr("reminder_read")}
+              onRead={() => {
+                void onRead(notification);
+              }}
+            />
+          ))}
+          {upcoming.map((reminder, i) => {
             const overdue = isReminderOverdue(reminder);
             return (
               <motion.article
-                key={reminder.id}
-                className={`card reminder-card ${overdue ? "reminder-card--overdue" : ""}`}
+                key={`r-${reminder.id}`}
+                className={`card reminder-card reminder-card--dismissable ${overdue ? "reminder-card--overdue" : ""}`}
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: Math.min(i, 8) * 0.03 }}
+                transition={{ delay: Math.min(sortedUnread.length + i, 8) * 0.03 }}
               >
+                <button
+                  type="button"
+                  className="reminder-card__close"
+                  aria-label={tr("delete")}
+                  onClick={() => setToDelete({ kind: "reminder", id: reminder.id, title: reminder.title })}
+                >
+                  ×
+                </button>
                 <div className="reminder-card__main">
                   <h3>{reminder.title}</h3>
-                  <p className="reminder-card__pet">{petLabel(reminder)}</p>
+                  <p className="reminder-card__pet">{petNamesLabel(reminder, allPetsLabel)}</p>
                   <p className="reminder-card__when">
                     <span className="reminder-when">
                       {formatReminderDateTime(reminderDisplayIso(reminder), locale)}
@@ -290,26 +366,31 @@ export function RemindersPage() {
                     ) : null}
                   </div>
                 </div>
-                <div
-                  className={`reminder-card__actions ${tab === "completed" ? "reminder-card__actions--single" : ""}`}
-                >
-                  {tab === "active" ? (
-                    <>
-                      <button type="button" className="btn btn-secondary" onClick={() => onComplete(reminder)}>
-                        {tr("reminder_done")}
-                      </button>
-                      <button type="button" className="btn btn-secondary" onClick={() => openEdit(reminder)}>
-                        {tr("reminder_edit_action")}
-                      </button>
-                    </>
-                  ) : null}
-                  <button type="button" className="btn btn-danger" onClick={() => setToDelete(reminder)}>
-                    {tr("delete")}
+                <div className="reminder-card__actions reminder-card__actions--compact">
+                  <button type="button" className="btn btn-secondary" onClick={() => openEdit(reminder)}>
+                    {tr("reminder_edit_action")}
                   </button>
                 </div>
               </motion.article>
             );
           })}
+        </div>
+      ) : (
+        <div className="reminder-list">
+          {sortedRead.map((notification, i) => (
+            <NotificationCard
+              key={`n-${notification.id}`}
+              notification={notification}
+              locale={locale}
+              petLabel={petNamesLabel(notification, allPetsLabel)}
+              msk={tr("reminder_msk")}
+              index={i}
+              deleteLabel={tr("reminder_notif_delete")}
+              onDelete={() =>
+                setToDelete({ kind: "notification", id: notification.id, title: notification.title })
+              }
+            />
+          ))}
         </div>
       )}
 
@@ -348,5 +429,63 @@ export function RemindersPage() {
         onCancel={() => setToDelete(null)}
       />
     </div>
+  );
+}
+
+function NotificationCard({
+  notification,
+  locale,
+  petLabel,
+  msk,
+  index,
+  unread,
+  readLabel,
+  deleteLabel,
+  onRead,
+  onDelete,
+}: {
+  notification: ReminderNotification;
+  locale: Locale;
+  petLabel: string;
+  msk: string;
+  index: number;
+  unread?: boolean;
+  readLabel?: string;
+  deleteLabel?: string;
+  onRead?: () => void;
+  onDelete?: () => void;
+}) {
+  const body = (notification.body || "").trim();
+  return (
+    <motion.article
+      className={`card reminder-card ${unread ? "reminder-card--unread" : "reminder-card--dismissable"}`}
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: Math.min(index, 8) * 0.03 }}
+    >
+      {onDelete ? (
+        <button type="button" className="reminder-card__close" aria-label={deleteLabel} onClick={onDelete}>
+          ×
+        </button>
+      ) : null}
+      <div className="reminder-card__main">
+        <h3>{notification.title}</h3>
+        <p className="reminder-card__pet">{petLabel}</p>
+        {body && body !== notification.title ? <p className="reminder-card__body">{body}</p> : null}
+        <p className="reminder-card__when">
+          <span className="reminder-when">
+            {formatReminderDateTime(notification.fired_at, locale)}
+            <span className="reminder-tz">{msk}</span>
+          </span>
+        </p>
+      </div>
+      {unread && onRead && readLabel ? (
+        <div className="reminder-card__actions reminder-card__actions--compact">
+          <button type="button" className="btn btn-secondary btn-sm" onClick={onRead}>
+            {readLabel}
+          </button>
+        </div>
+      ) : null}
+    </motion.article>
   );
 }

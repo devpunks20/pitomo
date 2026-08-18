@@ -3,6 +3,7 @@ package reminders
 import (
 	"fmt"
 	"html"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -81,4 +82,94 @@ func FormatNotification(locale, kind, title, petLabel string, remindAt time.Time
 	}
 
 	return fmt.Sprintf("%s\n%s\n%s\n\n<a href=\"%s\">%s</a>", header, pets, clock, link, html.EscapeString(open))
+}
+
+const readCallbackPrefix = "rn:"
+
+type InlineKeyboardButton struct {
+	Text         string `json:"text"`
+	CallbackData string `json:"callback_data,omitempty"`
+}
+
+type InlineKeyboardMarkup struct {
+	InlineKeyboard [][]InlineKeyboardButton `json:"inline_keyboard"`
+}
+
+func FormatReadCallback(notificationID int64) string {
+	return readCallbackPrefix + strconv.FormatInt(notificationID, 10)
+}
+
+func ParseReadCallback(data string) (int64, bool) {
+	data = strings.TrimSpace(data)
+	if !strings.HasPrefix(data, readCallbackPrefix) {
+		return 0, false
+	}
+	id, err := strconv.ParseInt(data[len(readCallbackPrefix):], 10, 64)
+	if err != nil || id <= 0 {
+		return 0, false
+	}
+	return id, true
+}
+
+func ReadButtonLabel(locale string) string {
+	switch normalizeLocale(locale) {
+	case "en":
+		return "Read"
+	case "kk":
+		return "Оқу"
+	case "zh":
+		return "阅读"
+	default:
+		return "Прочитать"
+	}
+}
+
+func ReadButtonMarkup(locale string, notificationID int64) *InlineKeyboardMarkup {
+	return &InlineKeyboardMarkup{
+		InlineKeyboard: [][]InlineKeyboardButton{{
+			{Text: ReadButtonLabel(locale), CallbackData: FormatReadCallback(notificationID)},
+		}},
+	}
+}
+
+func EmptyInlineKeyboard() *InlineKeyboardMarkup {
+	return &InlineKeyboardMarkup{InlineKeyboard: [][]InlineKeyboardButton{}}
+}
+
+func CallbackReadText(locale string, already bool) string {
+	switch normalizeLocale(locale) {
+	case "en":
+		if already {
+			return "Already read"
+		}
+		return "Read"
+	case "kk":
+		if already {
+			return "Оқылған"
+		}
+		return "Оқылды"
+	case "zh":
+		if already {
+			return "已读过"
+		}
+		return "已读"
+	default:
+		if already {
+			return "Уже прочитано"
+		}
+		return "Прочитано"
+	}
+}
+
+func CallbackReadErrorText(locale string) string {
+	switch normalizeLocale(locale) {
+	case "en":
+		return "Not found"
+	case "kk":
+		return "Табылмады"
+	case "zh":
+		return "未找到"
+	default:
+		return "Не найдено"
+	}
 }

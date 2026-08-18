@@ -127,6 +127,23 @@ type ReminderSuggestion struct {
 	SourceDate string `json:"source_date,omitempty"`
 }
 
+// ReminderNotification is a fired due reminder kept until the user reads it.
+// Upcoming (not yet fired) reminders are never represented here.
+type ReminderNotification struct {
+	ID         int64      `json:"id"`
+	ReminderID *int64     `json:"reminder_id"`
+	Kind       string     `json:"kind"`
+	Title      string     `json:"title"`
+	Body       string     `json:"body"`
+	PetID      *int64     `json:"pet_id"`
+	AllPets    bool       `json:"all_pets"`
+	PetName    string     `json:"pet_name,omitempty"`
+	PetNames   []string   `json:"pet_names"`
+	FiredAt    time.Time  `json:"fired_at"`
+	ReadAt     *time.Time `json:"read_at"`
+	CreatedAt  time.Time  `json:"created_at"`
+}
+
 type PassportScan struct {
 	ID           string          `json:"id"`
 	UserID       int64           `json:"user_id"`

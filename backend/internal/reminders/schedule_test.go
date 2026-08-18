@@ -147,3 +147,36 @@ func TestFormatNotification(t *testing.T) {
 		t.Fatalf("en lead: %s", lead)
 	}
 }
+
+func TestReadCallbackAndButtonLabels(t *testing.T) {
+	t.Parallel()
+
+	if FormatReadCallback(42) != "rn:42" {
+		t.Fatalf("format: %s", FormatReadCallback(42))
+	}
+	id, ok := ParseReadCallback("rn:42")
+	if !ok || id != 42 {
+		t.Fatalf("parse rn:42 -> %d %v", id, ok)
+	}
+	if _, ok := ParseReadCallback("rn:0"); ok {
+		t.Fatal("rn:0 should fail")
+	}
+	if _, ok := ParseReadCallback("read:1"); ok {
+		t.Fatal("wrong prefix")
+	}
+
+	if ReadButtonLabel("ru") != "Прочитать" || ReadButtonLabel("en") != "Read" {
+		t.Fatalf("labels ru/en: %s %s", ReadButtonLabel("ru"), ReadButtonLabel("en"))
+	}
+	if ReadButtonLabel("kk") != "Оқу" || ReadButtonLabel("zh") != "阅读" {
+		t.Fatalf("labels kk/zh: %s %s", ReadButtonLabel("kk"), ReadButtonLabel("zh"))
+	}
+
+	markup := ReadButtonMarkup("en", 9)
+	if markup.InlineKeyboard[0][0].CallbackData != "rn:9" || markup.InlineKeyboard[0][0].Text != "Read" {
+		t.Fatalf("markup: %+v", markup)
+	}
+	if len(FormatReadCallback(1<<62)) > 64 {
+		t.Fatal("callback_data exceeds telegram 64-byte limit")
+	}
+}

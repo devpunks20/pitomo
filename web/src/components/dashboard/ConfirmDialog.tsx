@@ -22,7 +22,12 @@ export function ConfirmDialog({
   if (!open) return null;
 
   return (
-    <div className="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+    <div
+      className="confirm-dialog confirm-dialog--compact"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="confirm-title"
+    >
       <button type="button" className="confirm-dialog__backdrop" aria-label={cancelLabel} onClick={onCancel} />
       <div className="confirm-dialog__panel card">
         <div className="confirm-dialog__header">

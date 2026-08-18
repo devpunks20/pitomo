@@ -52,7 +52,7 @@ func main() {
 	}
 
 	authSvc := auth.NewService(pool, cfg)
-	authH := handlers.NewAuthHandler(authSvc, cfg)
+	authH := handlers.NewAuthHandler(authSvc, cfg, pool)
 	petsH := handlers.NewPetsHandler(pool, cfg, authSvc)
 	remindersH := handlers.NewRemindersHandler(pool)
 	internalH := handlers.NewInternalHandler(pool, cfg)
@@ -126,6 +126,11 @@ func main() {
 			rr.Put("/{id}", remindersH.Update)
 			rr.Delete("/{id}", remindersH.Delete)
 			rr.Post("/{id}/complete", remindersH.Complete)
+		})
+		pr.Route("/reminder-notifications", func(nr chi.Router) {
+			nr.Get("/", remindersH.ListNotifications)
+			nr.Post("/{id}/read", remindersH.MarkNotificationRead)
+			nr.Delete("/{id}", remindersH.DeleteNotification)
 		})
 		pr.Route("/passport-scans", func(sr chi.Router) {
 			sr.Post("/", scansH.Upload)

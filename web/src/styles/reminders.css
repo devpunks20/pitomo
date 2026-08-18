@@ -118,6 +118,7 @@
 }
 
 .reminder-card {
+  position: relative;
   padding: 1rem 1.1rem 0.9rem;
   display: flex;
   flex-direction: column;
@@ -129,6 +130,40 @@
   background: color-mix(in srgb, var(--accent-soft) 70%, var(--bg-elevated));
 }
 
+.reminder-card--unread {
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+  background: color-mix(in srgb, var(--accent-soft) 45%, var(--bg-elevated));
+}
+
+.reminder-card--dismissable .reminder-card__main {
+  padding-right: 2.4rem;
+}
+
+.reminder-card__close {
+  position: absolute;
+  top: 0.15rem;
+  right: 0.15rem;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: 0.55rem;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+.reminder-card__close:hover {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
 .reminder-card__main h3 {
   margin: 0 0 0.2rem;
   font-size: 1.05rem;
@@ -136,10 +171,16 @@
 }
 
 .reminder-card__pet,
-.reminder-card__when {
+.reminder-card__when,
+.reminder-card__body {
   margin: 0;
   font-size: 0.9rem;
   color: var(--text-muted);
+}
+
+.reminder-card__body {
+  margin-top: 0.25rem;
+  overflow-wrap: anywhere;
 }
 
 .reminder-card__when {
@@ -184,6 +225,10 @@
 .reminder-card__actions .btn {
   flex: 1 1 auto;
   min-height: 44px;
+}
+
+.reminder-card__actions--compact .btn {
+  flex: 0 0 auto;
 }
 
 .reminder-empty-emoji {
@@ -417,14 +462,20 @@
     gap: 0.45rem;
   }
 
-  .reminder-card__actions--single {
-    grid-template-columns: 1fr;
+  .reminder-card__actions--single,
+  .reminder-card__actions--compact {
+    display: flex;
+    grid-template-columns: none;
   }
 
   .reminder-card__actions .btn {
     width: 100%;
     padding-inline: 0.45rem;
     font-size: 0.85rem;
+  }
+
+  .reminder-card__actions--compact .btn {
+    width: auto;
   }
 
   .reminder-empty__text {
