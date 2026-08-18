@@ -1,6 +1,7 @@
 import { apiUrl, authedFetch } from "../auth";
 import type { Pet, PetPayload } from "../types";
 import { apiJson, parseApiError } from "./client";
+import { preparePetPhoto } from "../utils/petPhoto";
 import {
   apiPetToPet,
   apiSummaryToPet,
@@ -48,8 +49,9 @@ export async function deletePet(id: number): Promise<void> {
 }
 
 export async function uploadPetPhoto(id: number, file: File): Promise<string> {
+  const image = await preparePetPhoto(file);
   const form = new FormData();
-  form.append("photo", file);
+  form.append("photo", image);
   const res = await authedFetch(apiUrl(`/pets/${id}/photo`), { method: "POST", body: form });
   if (!res.ok) throw await parseApiError(res);
   const data = (await res.json()) as { photo_url?: string };

@@ -148,9 +148,9 @@ function mapPetBase(raw: ApiPet | ApiPetSummary, userId = 0): Pet {
   return {
     id: raw.id,
     user_id: full.user_id ?? userId,
-    name: raw.name,
-    species: raw.species,
-    breed: raw.breed,
+    name: raw.name ?? "",
+    species: raw.species ?? "",
+    breed: raw.breed ?? "",
     birth_date: raw.birth_date ?? null,
     microchip: full.microchip ?? "",
     notes: full.notes ?? "",
@@ -251,8 +251,8 @@ export function formatAge(birthDate: string | null | undefined, locale: Locale):
   return t(locale, "age_years" as TranslationKey, { count: years });
 }
 
-export function speciesEmoji(species: string): string {
-  const s = species.toLowerCase();
+export function speciesEmoji(species?: string | null): string {
+  const s = (species ?? "").toLowerCase();
   if (s.includes("кош") || s.includes("cat")) return "🐈";
   if (s.includes("соб") || s.includes("dog")) return "🐕";
   return "🐾";

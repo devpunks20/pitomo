@@ -6,6 +6,7 @@ import { PetForm } from "../../components/dashboard/PetForm";
 import { useLocale } from "../../context/LocaleContext";
 import { useToast } from "../../context/ToastContext";
 import type { Pet, PetPayload } from "../../types";
+import { AuthedImg } from "../../components/ui/AuthedImg";
 import { formatAge, speciesEmoji } from "../../utils/petUtils";
 
 export function PetDetailPage() {
@@ -118,7 +119,7 @@ export function PetDetailPage() {
         <article className="card pet-detail__hero">
           <div className="pet-detail__photo">
             {pet.photo_url ? (
-              <img src={pet.photo_url} alt="" />
+              <AuthedImg src={pet.photo_url} alt="" />
             ) : (
               <span aria-hidden="true">{speciesEmoji(pet.species)}</span>
             )}

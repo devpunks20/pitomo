@@ -1,4 +1,5 @@
 import { useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
+import { AuthedImg } from "../ui/AuthedImg";
 import { CustomDatePicker } from "../ui/CustomDatePicker";
 import { CustomSelect } from "../ui/CustomSelect";
 import { FormField } from "../ui/FormField";
@@ -192,7 +193,7 @@ export function PetForm({ initial, initialPhotoFile, onSubmit, onCancel, submitL
             <div className="pet-form__photo">
               <div className="pet-form__photo-preview">
                 {photoPreview ? (
-                  <img src={photoPreview} alt="" />
+                  <AuthedImg src={photoPreview} alt="" />
                 ) : (
                   <span aria-hidden="true">🐾</span>
                 )}

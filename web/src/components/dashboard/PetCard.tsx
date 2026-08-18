@@ -1,6 +1,7 @@
 import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import type { Pet } from "../../types";
+import { AuthedImg } from "../ui/AuthedImg";
 import { formatAge, speciesEmoji } from "../../utils/petUtils";
 import { useLocale } from "../../context/LocaleContext";
 
@@ -23,7 +24,7 @@ export function PetCard({ pet, index = 0 }: PetCardProps) {
       <Link to={`/app/pets/${pet.id}`} className="pet-card card card--interactive">
         <div className="pet-card__photo">
           {pet.photo_url ? (
-            <img src={pet.photo_url} alt="" />
+            <AuthedImg src={pet.photo_url} alt="" />
           ) : (
             <span aria-hidden="true">{speciesEmoji(pet.species)}</span>
           )}

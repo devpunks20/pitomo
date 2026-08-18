@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"mime"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -303,16 +302,8 @@ func (h *PetsHandler) UploadPhoto(w http.ResponseWriter, r *http.Request) {
 	}
 	defer file.Close()
 
-	ext := strings.ToLower(filepath.Ext(header.Filename))
-	if ext == "" {
-		exts, _ := mime.ExtensionsByType(header.Header.Get("Content-Type"))
-		if len(exts) > 0 {
-			ext = exts[0]
-		}
-	}
-	switch ext {
-	case ".jpg", ".jpeg", ".png", ".webp", ".gif":
-	default:
+	ext, ok := detectImageExt(file, header.Filename, header.Header.Get("Content-Type"))
+	if !ok {
 		writeErrorCode(w, http.StatusBadRequest, apperrors.CodeUnsupportedImageType)
 		return
 	}
@@ -606,6 +597,70 @@ func parseOptionalDate(s *string) (*time.Time, error) {
 
 func petPhotoURL(id int64) string {
 	return fmt.Sprintf("/pets/%d/photo", id)
+}
+
+func detectImageExt(file io.ReadSeeker, filename, contentType string) (string, bool) {
+	buf := make([]byte, 512)
+	n, _ := file.Read(buf)
+	_, _ = file.Seek(0, io.SeekStart)
+	if ext := extFromMagic(buf[:n]); ext != "" {
+		return ext, true
+	}
+
+	ext := strings.ToLower(filepath.Ext(filename))
+	if ext == ".jpeg" {
+		ext = ".jpg"
+	}
+	if allowedImageExt(ext) {
+		return ext, true
+	}
+
+	ct := strings.ToLower(strings.TrimSpace(strings.Split(contentType, ";")[0]))
+	switch ct {
+	case "image/jpeg", "image/jpg":
+		return ".jpg", true
+	case "image/png":
+		return ".png", true
+	case "image/webp":
+		return ".webp", true
+	case "image/gif":
+		return ".gif", true
+	case "image/heic", "image/heif":
+		return ".heic", true
+	}
+	return "", false
+}
+
+func extFromMagic(b []byte) string {
+	if len(b) >= 3 && b[0] == 0xff && b[1] == 0xd8 && b[2] == 0xff {
+		return ".jpg"
+	}
+	if len(b) >= 8 && string(b[:8]) == "\x89PNG\r\n\x1a\n" {
+		return ".png"
+	}
+	if len(b) >= 6 && (string(b[:6]) == "GIF87a" || string(b[:6]) == "GIF89a") {
+		return ".gif"
+	}
+	if len(b) >= 12 && string(b[:4]) == "RIFF" && string(b[8:12]) == "WEBP" {
+		return ".webp"
+	}
+	if len(b) >= 12 && string(b[4:8]) == "ftyp" {
+		brand := strings.ToLower(string(b[8:12]))
+		switch brand {
+		case "heic", "heif", "mif1", "msf1":
+			return ".heic"
+		}
+	}
+	return ""
+}
+
+func allowedImageExt(ext string) bool {
+	switch ext {
+	case ".jpg", ".jpeg", ".png", ".webp", ".gif", ".heic", ".heif":
+		return true
+	default:
+		return false
+	}
 }
 
 func sanitizeFilename(name string) string {
