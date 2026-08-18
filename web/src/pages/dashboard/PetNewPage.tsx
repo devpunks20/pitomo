@@ -6,11 +6,11 @@ import { PetForm } from "../../components/dashboard/PetForm";
 import { useLocale } from "../../context/LocaleContext";
 import { useToast } from "../../context/ToastContext";
 import type { PetPayload } from "../../types";
-import { emptyPetPayload } from "../../utils/petUtils";
+import { emptyPetPayload, parsePetId } from "../../utils/petUtils";
 
 export function PetNewPage() {
   const { tr } = useLocale();
-  const { showErrorFrom } = useToast();
+  const { showError, showErrorFrom } = useToast();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [formKey, setFormKey] = useState(0);
@@ -20,16 +20,20 @@ export function PetNewPage() {
   const onSubmit = async (payload: PetPayload, photoFile?: File | null) => {
     setLoading(true);
     try {
-      let pet = await createPet(payload);
+      const pet = await createPet(payload);
+      const petId = parsePetId(pet.id);
+      if (petId == null) {
+        showError("INVALID_ID");
+        return;
+      }
       if (photoFile) {
         try {
-          const url = await uploadPetPhoto(pet.id, photoFile);
-          pet = { ...pet, photo_url: url };
+          await uploadPetPhoto(petId, photoFile);
         } catch (e) {
           showErrorFrom(e);
         }
       }
-      navigate(`/app/pets/${pet.id}`, { replace: true });
+      navigate(`/app/pets/${petId}`, { replace: true });
     } finally {
       setLoading(false);
     }

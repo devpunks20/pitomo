@@ -604,14 +604,20 @@
 }
 
 .home-pets-row {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
   margin-bottom: 1.25rem;
 }
 
+.home-pets-row > * {
+  flex: 0 1 17.5rem;
+  max-width: 22rem;
+  min-width: 0;
+}
+
 .home-pets-row .pet-card {
-  height: 100%;
+  height: auto;
 }
 
 /* Home stats */

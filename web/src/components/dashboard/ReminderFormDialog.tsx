@@ -18,6 +18,7 @@ import { CustomDatePicker } from "../ui/CustomDatePicker";
 import { CustomSelect } from "../ui/CustomSelect";
 import { CustomTimePicker } from "../ui/CustomTimePicker";
 import { FormField } from "../ui/FormField";
+import { parsePetId } from "../../utils/petUtils";
 
 type FieldId = "title" | "datetime" | "interval" | "lead";
 
@@ -196,9 +197,14 @@ export function ReminderFormDialog({ open, pets, prefill, onClose, onSaved }: Re
     }
 
     const allPets = form.petKey === "all";
+    const selectedPetId = allPets ? null : parsePetId(form.petKey);
+    if (!allPets && selectedPetId == null) {
+      setError(tr("error_INVALID_REMINDER_PET"));
+      return;
+    }
     const payload = {
       all_pets: allPets,
-      pet_id: allPets ? null : Number(form.petKey),
+      pet_id: selectedPetId,
       type: form.type,
       title: form.title.trim(),
       notes: form.notes.trim(),

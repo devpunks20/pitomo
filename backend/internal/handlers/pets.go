@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -190,10 +191,17 @@ func (h *PetsHandler) Create(w http.ResponseWriter, r *http.Request) {
 
 func (h *PetsHandler) Get(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.UserIDFromContext(r.Context())
-	id, _ := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	id, ok := parsePetID(w, r)
+	if !ok {
+		return
+	}
 	pet, err := h.loadPetFull(r.Context(), id, userID)
 	if err != nil {
-		writeErrorCode(w, http.StatusNotFound, apperrors.CodePetNotFound)
+		if errors.Is(err, pgx.ErrNoRows) {
+			writeErrorCode(w, http.StatusNotFound, apperrors.CodePetNotFound)
+			return
+		}
+		writeInternalError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, pet)
@@ -201,7 +209,10 @@ func (h *PetsHandler) Get(w http.ResponseWriter, r *http.Request) {
 
 func (h *PetsHandler) Update(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.UserIDFromContext(r.Context())
-	id, _ := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	id, ok := parsePetID(w, r)
+	if !ok {
+		return
+	}
 	var body petPayload
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		writeErrorCode(w, http.StatusBadRequest, apperrors.CodeInvalidBody)
@@ -245,7 +256,11 @@ func (h *PetsHandler) Update(w http.ResponseWriter, r *http.Request) {
 		&p.CreatedAt, &p.UpdatedAt,
 	)
 	if err != nil {
-		writeErrorCode(w, http.StatusNotFound, apperrors.CodePetNotFound)
+		if errors.Is(err, pgx.ErrNoRows) {
+			writeErrorCode(w, http.StatusNotFound, apperrors.CodePetNotFound)
+			return
+		}
+		writeInternalError(w, err)
 		return
 	}
 
@@ -268,9 +283,16 @@ func (h *PetsHandler) Update(w http.ResponseWriter, r *http.Request) {
 
 func (h *PetsHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.UserIDFromContext(r.Context())
-	id, _ := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	id, ok := parsePetID(w, r)
+	if !ok {
+		return
+	}
 	res, err := h.pool.Exec(r.Context(), `DELETE FROM pets WHERE id = $1 AND user_id = $2`, id, userID)
-	if err != nil || res.RowsAffected() == 0 {
+	if err != nil {
+		writeInternalError(w, err)
+		return
+	}
+	if res.RowsAffected() == 0 {
 		writeErrorCode(w, http.StatusNotFound, apperrors.CodePetNotFound)
 		return
 	}
@@ -280,7 +302,10 @@ func (h *PetsHandler) Delete(w http.ResponseWriter, r *http.Request) {
 
 func (h *PetsHandler) UploadPhoto(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.UserIDFromContext(r.Context())
-	id, _ := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	id, ok := parsePetID(w, r)
+	if !ok {
+		return
+	}
 
 	var exists bool
 	err := h.pool.QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM pets WHERE id = $1 AND user_id = $2)`, id, userID).Scan(&exists)
@@ -335,20 +360,31 @@ func (h *PetsHandler) UploadPhoto(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, map[string]string{
-		"photo_url": petPhotoURL(id),
+		"photo_url":  petPhotoURL(id),
 		"photo_path": relPath,
 	})
 }
 
 func (h *PetsHandler) GetPhoto(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.UserIDFromContext(r.Context())
-	id, _ := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	id, ok := parsePetID(w, r)
+	if !ok {
+		return
+	}
 
 	var photoPath string
 	err := h.pool.QueryRow(r.Context(), `
 		SELECT photo_path FROM pets WHERE id = $1 AND user_id = $2
 	`, id, userID).Scan(&photoPath)
-	if err != nil || photoPath == "" {
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			writeErrorCode(w, http.StatusNotFound, apperrors.CodePhotoNotFound)
+			return
+		}
+		writeInternalError(w, err)
+		return
+	}
+	if photoPath == "" {
 		writeErrorCode(w, http.StatusNotFound, apperrors.CodePhotoNotFound)
 		return
 	}
@@ -359,11 +395,18 @@ func (h *PetsHandler) GetPhoto(w http.ResponseWriter, r *http.Request) {
 
 func (h *PetsHandler) ExportPassportPDF(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.UserIDFromContext(r.Context())
-	id, _ := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	id, ok := parsePetID(w, r)
+	if !ok {
+		return
+	}
 
 	pet, err := h.loadPetFull(r.Context(), id, userID)
 	if err != nil {
-		writeErrorCode(w, http.StatusNotFound, apperrors.CodePetNotFound)
+		if errors.Is(err, pgx.ErrNoRows) {
+			writeErrorCode(w, http.StatusNotFound, apperrors.CodePetNotFound)
+			return
+		}
+		writeInternalError(w, err)
 		return
 	}
 	owner, err := h.auth.GetUserByID(r.Context(), userID)
@@ -593,6 +636,15 @@ func parseOptionalDate(s *string) (*time.Time, error) {
 		return nil, err
 	}
 	return &t, nil
+}
+
+func parsePetID(w http.ResponseWriter, r *http.Request) (int64, bool) {
+	id, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil || id <= 0 {
+		writeErrorCode(w, http.StatusBadRequest, apperrors.CodeInvalidID)
+		return 0, false
+	}
+	return id, true
 }
 
 func petPhotoURL(id int64) string {

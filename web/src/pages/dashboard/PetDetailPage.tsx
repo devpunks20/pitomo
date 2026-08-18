@@ -7,13 +7,13 @@ import { useLocale } from "../../context/LocaleContext";
 import { useToast } from "../../context/ToastContext";
 import type { Pet, PetPayload } from "../../types";
 import { AuthedImg } from "../../components/ui/AuthedImg";
-import { formatAge, speciesEmoji } from "../../utils/petUtils";
+import { formatAge, parsePetId, speciesEmoji } from "../../utils/petUtils";
 
 export function PetDetailPage() {
-  const { id } = useParams<{ id: string }>();
-  const petId = Number(id);
+  const { id: routeIdParam } = useParams<{ id: string }>();
+  const routePetId = parsePetId(routeIdParam);
   const { tr, locale } = useLocale();
-  const { showSuccess, showErrorFrom } = useToast();
+  const { showSuccess, showError, showErrorFrom } = useToast();
   const navigate = useNavigate();
 
   const [pet, setPet] = useState<Pet | null>(null);
@@ -23,22 +23,46 @@ export function PetDetailPage() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [pdfLoading, setPdfLoading] = useState(false);
 
+  const petId = parsePetId(pet?.id) ?? routePetId;
+
   useEffect(() => {
-    if (!petId) return;
-    fetchPet(petId)
-      .then(setPet)
-      .catch((e) => showErrorFrom(e))
-      .finally(() => setLoading(false));
-  }, [petId, showErrorFrom]);
+    if (routePetId == null) {
+      setPet(null);
+      setLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setLoading(true);
+    fetchPet(routePetId)
+      .then((row) => {
+        if (!cancelled) setPet(row);
+      })
+      .catch((e) => {
+        if (!cancelled) {
+          setPet(null);
+          showErrorFrom(e);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [routePetId, showErrorFrom]);
 
   const onSave = async (payload: PetPayload, photoFile?: File | null) => {
     if (!pet) return;
+    if (petId == null) {
+      showError("INVALID_ID");
+      return;
+    }
     setSaving(true);
     try {
-      let updated = await updatePet(pet.id, payload);
+      let updated = await updatePet(petId, payload);
       if (photoFile) {
         try {
-          const url = await uploadPetPhoto(pet.id, photoFile);
+          const url = await uploadPetPhoto(petId, photoFile);
           updated = { ...updated, photo_url: url };
         } catch (e) {
           showErrorFrom(e);
@@ -53,9 +77,12 @@ export function PetDetailPage() {
   };
 
   const onDelete = async () => {
-    if (!pet) return;
+    if (petId == null) {
+      showError("INVALID_ID");
+      return;
+    }
     try {
-      await deletePet(pet.id);
+      await deletePet(petId);
       navigate("/app/pets", { replace: true });
     } catch (e) {
       showErrorFrom(e);
@@ -64,9 +91,13 @@ export function PetDetailPage() {
 
   const onDownloadPdf = async () => {
     if (!pet) return;
+    if (petId == null) {
+      showError("INVALID_ID");
+      return;
+    }
     setPdfLoading(true);
     try {
-      await downloadPetPassport(pet.id, `${pet.name}-passport.pdf`);
+      await downloadPetPassport(petId, `${pet.name}-passport.pdf`);
     } catch (e) {
       showErrorFrom(e);
     } finally {

@@ -38,8 +38,9 @@ type ApiOperation = {
 };
 
 export type ApiPet = {
-  id: number;
-  user_id: number;
+  id?: number;
+  pet_id?: number;
+  user_id?: number;
   name: string;
   species: string;
   breed: string;
@@ -62,7 +63,8 @@ export type ApiPet = {
 };
 
 export type ApiPetSummary = {
-  id: number;
+  id?: number;
+  pet_id?: number;
   name: string;
   species: string;
   breed: string;
@@ -70,6 +72,45 @@ export type ApiPetSummary = {
   photo_url?: string;
   age_years?: number | null;
 };
+
+/** Positive numeric pet id, or null if missing/invalid (including the string "undefined"). */
+export function parsePetId(value: unknown): number | null {
+  if (typeof value === "number") {
+    return Number.isFinite(value) && value > 0 ? Math.trunc(value) : null;
+  }
+  if (typeof value === "string" && value.trim()) {
+    const n = Number(value.trim());
+    return Number.isFinite(n) && n > 0 ? Math.trunc(n) : null;
+  }
+  return null;
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  return value as Record<string, unknown>;
+}
+
+function unwrapPetRecord(raw: unknown): Record<string, unknown> {
+  const obj = asRecord(raw);
+  if (!obj) return {};
+  const nested = asRecord(obj.pet);
+  if (nested && (nested.id != null || nested.pet_id != null || typeof nested.name === "string")) {
+    return nested;
+  }
+  return obj;
+}
+
+export function unwrapPetList(raw: unknown): unknown[] {
+  if (Array.isArray(raw)) return raw;
+  const obj = asRecord(raw);
+  if (!obj) return [];
+  const list = obj.pets ?? obj.items ?? obj.data;
+  return Array.isArray(list) ? list : [];
+}
+
+function petIdFromRecord(raw: Record<string, unknown>, fallbackId?: number): number | null {
+  return parsePetId(raw.id) ?? parsePetId(raw.pet_id) ?? parsePetId(fallbackId);
+}
 
 function dateOnly(value: string | null | undefined): string {
   if (!value) return "";
@@ -143,21 +184,22 @@ export function emptyPetPayload(): PetPayload {
   };
 }
 
-function mapPetBase(raw: ApiPet | ApiPetSummary, userId = 0): Pet {
-  const full = raw as ApiPet;
+function mapPetBase(raw: unknown, userId = 0, fallbackId?: number): Pet {
+  const record = unwrapPetRecord(raw);
+  const full = record as unknown as ApiPet;
   return {
-    id: raw.id,
-    user_id: full.user_id ?? userId,
-    name: raw.name ?? "",
-    species: raw.species ?? "",
-    breed: raw.breed ?? "",
-    birth_date: raw.birth_date ?? null,
+    id: petIdFromRecord(record, fallbackId) ?? 0,
+    user_id: parsePetId(full.user_id) ?? userId,
+    name: full.name ?? "",
+    species: full.species ?? "",
+    breed: full.breed ?? "",
+    birth_date: full.birth_date ?? null,
     microchip: full.microchip ?? "",
     notes: full.notes ?? "",
     sex: full.sex ?? "",
     color: full.color ?? "",
     weight: full.weight_kg != null ? String(full.weight_kg) : "",
-    photo_url: resolvePhotoUrl(raw.photo_url),
+    photo_url: resolvePhotoUrl(full.photo_url),
     tattoo: full.tattoo ?? "",
     passport_number: full.passport_number ?? "",
     vaccinations: full.vaccinations?.length
@@ -170,12 +212,14 @@ function mapPetBase(raw: ApiPet | ApiPetSummary, userId = 0): Pet {
   };
 }
 
-export function apiPetToPet(raw: ApiPet): Pet {
-  return mapPetBase(raw, raw.user_id);
+export function apiPetToPet(raw: unknown, fallbackId?: number): Pet {
+  const record = unwrapPetRecord(raw);
+  const userId = parsePetId(record.user_id) ?? 0;
+  return mapPetBase(record, userId, fallbackId);
 }
 
-export function apiSummaryToPet(raw: ApiPetSummary): Pet {
-  return mapPetBase(raw);
+export function apiSummaryToPet(raw: unknown, fallbackId?: number): Pet {
+  return mapPetBase(raw, 0, fallbackId);
 }
 
 function parseWeight(weight: string): number | null {

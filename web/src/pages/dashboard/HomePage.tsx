@@ -13,6 +13,7 @@ import {
   isReminderOverdue,
   reminderDisplayIso,
 } from "../../utils/reminderUtils";
+import { parsePetId } from "../../utils/petUtils";
 
 export function HomePage() {
   const { tr, locale } = useLocale();
@@ -112,7 +113,7 @@ export function HomePage() {
 
       <div className="home-pets-row">
         {pets.slice(0, 4).map((pet, i) => (
-          <PetCard key={pet.id} pet={pet} index={i} />
+          <PetCard key={parsePetId(pet.id) ?? `pet-${i}`} pet={pet} index={i} compact />
         ))}
       </div>
 

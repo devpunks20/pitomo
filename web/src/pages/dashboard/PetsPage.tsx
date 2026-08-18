@@ -5,6 +5,7 @@ import { EmptyPetsState } from "../../components/dashboard/EmptyPetsState";
 import { PetCard } from "../../components/dashboard/PetCard";
 import { useLocale } from "../../context/LocaleContext";
 import type { Pet } from "../../types";
+import { parsePetId } from "../../utils/petUtils";
 
 export function PetsPage() {
   const { tr } = useLocale();
@@ -34,7 +35,7 @@ export function PetsPage() {
       ) : (
         <div className="pets-grid">
           {pets.map((pet, i) => (
-            <PetCard key={pet.id} pet={pet} index={i} />
+            <PetCard key={parsePetId(pet.id) ?? `pet-${i}`} pet={pet} index={i} />
           ))}
         </div>
       )}

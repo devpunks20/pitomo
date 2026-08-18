@@ -169,6 +169,38 @@ func (e *testEnv) do(t *testing.T, method, path string, body any) *httptest.Resp
 	return rec
 }
 
+func (e *testEnv) doUnauthed(t *testing.T, method, path string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest(method, path, nil)
+	rec := httptest.NewRecorder()
+	e.router().ServeHTTP(rec, req)
+	return rec
+}
+
+func numericIDFromJSON(t *testing.T, body []byte) int64 {
+	t.Helper()
+	var raw map[string]any
+	if err := json.Unmarshal(body, &raw); err != nil {
+		t.Fatalf("raw json: %v body=%s", err, body)
+	}
+	id, ok := raw["id"].(float64)
+	if !ok {
+		t.Fatalf("id missing or not a JSON number: %T %v in %s", raw["id"], raw["id"], body)
+	}
+	if id <= 0 || id != float64(int64(id)) {
+		t.Fatalf("id must be a positive JSON integer, got %v", id)
+	}
+	return int64(id)
+}
+
+func requireNumericID(t *testing.T, body []byte, want int64) {
+	t.Helper()
+	got := numericIDFromJSON(t, body)
+	if got != want {
+		t.Fatalf("id = %d want %d", got, want)
+	}
+}
+
 func TestProfileEndpoints(t *testing.T) {
 	env := setupTestEnv(t)
 
@@ -205,13 +237,18 @@ func TestPetsCRUDAndPassport(t *testing.T) {
 	env := setupTestEnv(t)
 
 	createBody := map[string]any{
-		"name":       "Murzik",
-		"species":    "cat",
-		"breed":      "siberian",
-		"birth_date": "2022-04-01",
-		"microchip":  "982000111222333",
-		"sex":        "M",
-		"sterilized": true,
+		"name":            "Murzik",
+		"species":         "cat",
+		"breed":           "siberian",
+		"birth_date":      "2022-04-01",
+		"microchip":       "982000111222333",
+		"notes":           "indoor",
+		"sex":             "M",
+		"color":           "gray",
+		"weight_kg":       4.25,
+		"tattoo":          "T-1",
+		"passport_number": "P-99",
+		"sterilized":      true,
 		"vaccinations": []map[string]string{
 			{
 				"vaccine_name":    "Rabies",
@@ -249,11 +286,21 @@ func TestPetsCRUDAndPassport(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &pet); err != nil {
 		t.Fatalf("decode pet: %v", err)
 	}
+	createdID := numericIDFromJSON(t, rec.Body.Bytes())
+	if pet.ID != createdID {
+		t.Fatalf("decoded id %d != json id %d", pet.ID, createdID)
+	}
 	if pet.Name != "Murzik" || len(pet.Vaccinations) != 1 || len(pet.Treatments) != 1 || len(pet.Operations) != 1 {
 		t.Fatalf("unexpected pet: %+v", pet)
 	}
 	if pet.AgeYears == nil {
 		t.Fatal("expected computed age")
+	}
+	if pet.Color != "gray" || pet.Notes != "indoor" || pet.Tattoo != "T-1" || pet.PassportNumber != "P-99" {
+		t.Fatalf("create fields dropped: %+v", pet)
+	}
+	if pet.WeightKg == nil || *pet.WeightKg != 4.25 {
+		t.Fatalf("weight_kg = %v", pet.WeightKg)
 	}
 
 	rec = env.do(t, http.MethodGet, "/pets", nil)
@@ -264,14 +311,28 @@ func TestPetsCRUDAndPassport(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &list); err != nil || len(list) != 1 {
 		t.Fatalf("list pets: %v body=%s", err, rec.Body.String())
 	}
+	if list[0].ID != pet.ID {
+		t.Fatalf("list id = %d want %d", list[0].ID, pet.ID)
+	}
+	var listRaw []map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &listRaw); err != nil {
+		t.Fatalf("list raw: %v", err)
+	}
+	if _, ok := listRaw[0]["id"].(float64); !ok {
+		t.Fatalf("list id is not a JSON number: %T %v", listRaw[0]["id"], listRaw[0]["id"])
+	}
 
 	rec = env.do(t, http.MethodGet, fmt.Sprintf("/pets/%d", pet.ID), nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET /pets/id = %d", rec.Code)
 	}
+	requireNumericID(t, rec.Body.Bytes(), pet.ID)
 
 	updateBody := createBody
 	updateBody["name"] = "Murzik II"
+	updateBody["notes"] = "updated notes"
+	updateBody["color"] = "black"
+	updateBody["weight_kg"] = 5.5
 	updateBody["vaccinations"] = []map[string]string{
 		{
 			"vaccine_name":    "FCV",
@@ -286,8 +347,18 @@ func TestPetsCRUDAndPassport(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &updated); err != nil {
 		t.Fatalf("decode updated: %v", err)
 	}
+	requireNumericID(t, rec.Body.Bytes(), pet.ID)
 	if updated.Name != "Murzik II" || len(updated.Vaccinations) != 1 || updated.Vaccinations[0].VaccineName != "FCV" {
 		t.Fatalf("update failed: %+v", updated)
+	}
+	if updated.Notes != "updated notes" || updated.Color != "black" || updated.Microchip != "982000111222333" {
+		t.Fatalf("update dropped fields: %+v", updated)
+	}
+	if updated.WeightKg == nil || *updated.WeightKg != 5.5 {
+		t.Fatalf("updated weight_kg = %v", updated.WeightKg)
+	}
+	if !updated.Sterilized || updated.Sex != "M" || updated.Tattoo != "T-1" {
+		t.Fatalf("update lost identity fields: %+v", updated)
 	}
 
 	rec = uploadPetPhoto(t, env, pet.ID)
@@ -322,16 +393,20 @@ func TestPetsCRUDAndPassport(t *testing.T) {
 
 func uploadPetPhoto(t *testing.T, env *testEnv, petID int64) *httptest.ResponseRecorder {
 	t.Helper()
+	png := []byte{0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0}
+	return uploadPetPhotoBytes(t, env, petID, "test.png", png)
+}
+
+func uploadPetPhotoBytes(t *testing.T, env *testEnv, petID int64, filename string, data []byte) *httptest.ResponseRecorder {
+	t.Helper()
 	body := &bytes.Buffer{}
 	w := multipart.NewWriter(body)
-	part, err := w.CreateFormFile("photo", "test.png")
+	part, err := w.CreateFormFile("photo", filename)
 	if err != nil {
 		t.Fatalf("form file: %v", err)
 	}
-	// minimal PNG header
-	png := []byte{0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0}
-	if _, err := part.Write(png); err != nil {
-		t.Fatalf("write png: %v", err)
+	if _, err := part.Write(data); err != nil {
+		t.Fatalf("write photo: %v", err)
 	}
 	_ = w.Close()
 
@@ -341,6 +416,152 @@ func uploadPetPhoto(t *testing.T, env *testEnv, petID int64) *httptest.ResponseR
 	rec := httptest.NewRecorder()
 	env.router().ServeHTTP(rec, req)
 	return rec
+}
+
+func TestPetsInvalidURLID(t *testing.T) {
+	env := setupTestEnv(t)
+	body := map[string]any{"name": "X"}
+
+	for _, path := range []string{"/pets/undefined", "/pets/abc", "/pets/0", "/pets/-1"} {
+		rec := env.do(t, http.MethodGet, path, nil)
+		if rec.Code != http.StatusBadRequest || decodeErrorCode(t, rec) != "INVALID_ID" {
+			t.Fatalf("GET %s: %d %s", path, rec.Code, rec.Body.String())
+		}
+		rec = env.do(t, http.MethodPut, path, body)
+		if rec.Code != http.StatusBadRequest || decodeErrorCode(t, rec) != "INVALID_ID" {
+			t.Fatalf("PUT %s: %d %s", path, rec.Code, rec.Body.String())
+		}
+		rec = env.do(t, http.MethodDelete, path, nil)
+		if rec.Code != http.StatusBadRequest || decodeErrorCode(t, rec) != "INVALID_ID" {
+			t.Fatalf("DELETE %s: %d %s", path, rec.Code, rec.Body.String())
+		}
+	}
+
+	rec := env.do(t, http.MethodGet, "/pets/99999999", nil)
+	if rec.Code != http.StatusNotFound || decodeErrorCode(t, rec) != "PET_NOT_FOUND" {
+		t.Fatalf("missing pet: %d %s", rec.Code, rec.Body.String())
+	}
+	rec = env.do(t, http.MethodPut, "/pets/99999999", body)
+	if rec.Code != http.StatusNotFound || decodeErrorCode(t, rec) != "PET_NOT_FOUND" {
+		t.Fatalf("PUT missing: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestPetsUpdateUsesURLIDNotBody(t *testing.T) {
+	env := setupTestEnv(t)
+	first := createTestPet(t, env, "First", map[string]any{"notes": "keep-me", "color": "white"})
+	second := createTestPet(t, env, "Second", nil)
+
+	rec := env.do(t, http.MethodPut, fmt.Sprintf("/pets/%d", first.ID), map[string]any{
+		"id":      "not-a-number",
+		"name":    "First-updated",
+		"notes":   "from-put",
+		"color":   "black",
+		"species": "cat",
+	})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("PUT with string body id = %d: %s", rec.Code, rec.Body.String())
+	}
+	requireNumericID(t, rec.Body.Bytes(), first.ID)
+	var updated models.Pet
+	if err := json.Unmarshal(rec.Body.Bytes(), &updated); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if updated.Name != "First-updated" || updated.Notes != "from-put" || updated.Color != "black" {
+		t.Fatalf("fields not applied: %+v", updated)
+	}
+
+	rec = env.do(t, http.MethodPut, fmt.Sprintf("/pets/%d", first.ID), map[string]any{
+		"id":   second.ID,
+		"name": "Still-first",
+	})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("PUT with numeric body id = %d: %s", rec.Code, rec.Body.String())
+	}
+	requireNumericID(t, rec.Body.Bytes(), first.ID)
+
+	rec = env.do(t, http.MethodGet, fmt.Sprintf("/pets/%d", second.ID), nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET second = %d", rec.Code)
+	}
+	requireNumericID(t, rec.Body.Bytes(), second.ID)
+	var stillSecond models.Pet
+	_ = json.Unmarshal(rec.Body.Bytes(), &stillSecond)
+	if stillSecond.Name != "Second" {
+		t.Fatalf("body id must not retarget update: %+v", stillSecond)
+	}
+}
+
+func TestPetsCreateValidation(t *testing.T) {
+	env := setupTestEnv(t)
+
+	rec := env.do(t, http.MethodPost, "/pets", map[string]any{"species": "cat"})
+	if rec.Code != http.StatusBadRequest || decodeErrorCode(t, rec) != "NAME_REQUIRED" {
+		t.Fatalf("missing name: %d %s", rec.Code, rec.Body.String())
+	}
+
+	rec = env.do(t, http.MethodPost, "/pets", nil)
+	if rec.Code != http.StatusBadRequest || decodeErrorCode(t, rec) != "INVALID_BODY" {
+		t.Fatalf("empty body: %d %s", rec.Code, rec.Body.String())
+	}
+
+	rec = env.do(t, http.MethodPost, "/pets", map[string]any{
+		"name":       "X",
+		"birth_date": "18-08-2026",
+	})
+	if rec.Code != http.StatusBadRequest || decodeErrorCode(t, rec) != "INVALID_BIRTH_DATE" {
+		t.Fatalf("bad birth_date: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestPetsPhotoFormatsAndAuth(t *testing.T) {
+	env := setupTestEnv(t)
+	pet := createTestPet(t, env, "PhotoPet", nil)
+
+	rec := env.doUnauthed(t, http.MethodGet, fmt.Sprintf("/pets/%d/photo", pet.ID))
+	if rec.Code != http.StatusUnauthorized || decodeErrorCode(t, rec) != "UNAUTHORIZED" {
+		t.Fatalf("GET photo without JWT: %d %s", rec.Code, rec.Body.String())
+	}
+
+	rec = env.do(t, http.MethodGet, fmt.Sprintf("/pets/%d/photo", pet.ID), nil)
+	if rec.Code != http.StatusNotFound || decodeErrorCode(t, rec) != "PHOTO_NOT_FOUND" {
+		t.Fatalf("GET missing photo: %d %s", rec.Code, rec.Body.String())
+	}
+
+	formats := []struct {
+		name string
+		file string
+		data []byte
+	}{
+		{"jpeg", "photo.bin", []byte{0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10}},
+		{"png", "photo.bin", []byte{0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a}},
+		{"gif", "photo.bin", []byte("GIF89a............")},
+		{"webp", "photo.bin", []byte("RIFF\x00\x00\x00\x00WEBP")},
+		{"heic", "photo.bin", append([]byte{0, 0, 0, 0}, []byte("ftypheic")...)},
+	}
+	for _, tc := range formats {
+		rec = uploadPetPhotoBytes(t, env, pet.ID, tc.file, tc.data)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("upload %s = %d: %s", tc.name, rec.Code, rec.Body.String())
+		}
+		var photo map[string]string
+		if err := json.Unmarshal(rec.Body.Bytes(), &photo); err != nil {
+			t.Fatalf("decode %s photo: %v", tc.name, err)
+		}
+		if photo["photo_url"] != fmt.Sprintf("/pets/%d/photo", pet.ID) {
+			t.Fatalf("%s photo_url = %q", tc.name, photo["photo_url"])
+		}
+	}
+
+	rec = env.do(t, http.MethodGet, fmt.Sprintf("/pets/%d/photo", pet.ID), nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET photo with JWT = %d", rec.Code)
+	}
+
+	rec = uploadPetPhotoBytes(t, env, pet.ID, "notes.txt", []byte("not-an-image"))
+	if rec.Code != http.StatusBadRequest || decodeErrorCode(t, rec) != "UNSUPPORTED_IMAGE_TYPE" {
+		t.Fatalf("reject txt: %d %s", rec.Code, rec.Body.String())
+	}
 }
 
 func TestConfirmFromTelegramUpdatesUsername(t *testing.T) {
@@ -385,6 +606,10 @@ func createTestPet(t *testing.T, env *testEnv, name string, extra map[string]any
 	if err := json.Unmarshal(rec.Body.Bytes(), &pet); err != nil {
 		t.Fatalf("decode pet: %v", err)
 	}
+	if pet.ID <= 0 {
+		t.Fatalf("create missing numeric id: %+v body=%s", pet, rec.Body.String())
+	}
+	requireNumericID(t, rec.Body.Bytes(), pet.ID)
 	return pet
 }
 
