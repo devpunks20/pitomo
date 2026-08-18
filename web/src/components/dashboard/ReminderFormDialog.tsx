@@ -224,7 +224,7 @@ export function ReminderFormDialog({ open, pets, prefill, onClose, onSaved }: Re
       const saved = prefill?.reminder
         ? await updateReminder(prefill.reminder.id, payload)
         : await createReminder(payload);
-      showSuccess("save");
+      showSuccess(prefill?.reminder ? "reminder_updated" : "reminder_created");
       onSaved(saved);
     } catch (err) {
       showErrorFrom(err);

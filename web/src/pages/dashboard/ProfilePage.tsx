@@ -41,7 +41,7 @@ export function ProfilePage() {
         email: email || undefined,
       });
       setStoredUser(updated);
-      showSuccess("save");
+      showSuccess("saved");
     } catch (e) {
       showErrorFrom(e);
     } finally {

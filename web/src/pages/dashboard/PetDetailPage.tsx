@@ -7,7 +7,7 @@ import { useLocale } from "../../context/LocaleContext";
 import { useToast } from "../../context/ToastContext";
 import type { Pet, PetPayload } from "../../types";
 import { AuthedImg } from "../../components/ui/AuthedImg";
-import { formatAge, parsePetId, speciesEmoji } from "../../utils/petUtils";
+import { formatAge, formatHumanDate, parsePetId, speciesEmoji } from "../../utils/petUtils";
 
 export function PetDetailPage() {
   const { id: routeIdParam } = useParams<{ id: string }>();
@@ -70,7 +70,7 @@ export function PetDetailPage() {
       }
       setPet(updated);
       setEditing(false);
-      showSuccess("save");
+      showSuccess("saved");
     } finally {
       setSaving(false);
     }
@@ -193,7 +193,7 @@ export function PetDetailPage() {
               </div>
               <div>
                 <dt className="muted">{tr("field_birth_date")}</dt>
-                <dd>{pet.birth_date || "—"}</dd>
+                <dd>{formatHumanDate(pet.birth_date, locale)}</dd>
               </div>
               <div>
                 <dt className="muted">{tr("field_weight")}</dt>

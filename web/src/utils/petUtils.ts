@@ -193,7 +193,7 @@ function mapPetBase(raw: unknown, userId = 0, fallbackId?: number): Pet {
     name: full.name ?? "",
     species: full.species ?? "",
     breed: full.breed ?? "",
-    birth_date: full.birth_date ?? null,
+    birth_date: dateOnly(full.birth_date) || null,
     microchip: full.microchip ?? "",
     notes: full.notes ?? "",
     sex: full.sex ?? "",
@@ -278,9 +278,41 @@ export function petToApiBody(pet: PetPayload) {
   };
 }
 
+export function formatHumanDate(value: string | null | undefined, locale: Locale): string {
+  if (!value) return "—";
+  const iso = value.length >= 10 ? value.slice(0, 10) : value;
+  const [y, m, d] = iso.split("-").map(Number);
+  if (!y || !m || !d) return "—";
+  const dt = new Date(y, m - 1, d);
+  if (Number.isNaN(dt.getTime()) || dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) {
+    return "—";
+  }
+  const formatted = new Intl.DateTimeFormat(localeDateTag(locale), {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(dt);
+  return formatted.replace(/\s*г\.?\s*$/u, "").trim();
+}
+
+function localeDateTag(locale: Locale): string {
+  switch (locale) {
+    case "en":
+      return "en-US";
+    case "kk":
+      return "kk-KZ";
+    case "zh":
+      return "zh-CN";
+    default:
+      return "ru-RU";
+  }
+}
+
 export function formatAge(birthDate: string | null | undefined, locale: Locale): string {
   if (!birthDate) return "—";
-  const birth = new Date(birthDate);
+  const iso = birthDate.length >= 10 ? birthDate.slice(0, 10) : birthDate;
+  const [y, m, d] = iso.split("-").map(Number);
+  const birth = y && m && d ? new Date(y, m - 1, d) : new Date(birthDate);
   if (Number.isNaN(birth.getTime())) return "—";
 
   const now = new Date();

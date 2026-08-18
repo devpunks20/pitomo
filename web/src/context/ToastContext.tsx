@@ -23,6 +23,7 @@ type ToastItem = {
   when?: string;
   tz?: string;
   persistent?: boolean;
+  leaving?: boolean;
   onClick?: () => void;
   onDismiss?: () => void;
 };
@@ -50,57 +51,76 @@ type ToastContextValue = {
 
 const ToastContext = createContext<ToastContextValue | null>(null);
 
-const AUTO_DISMISS_MS = 5000;
+const VISIBLE_MS = 5000;
+const FADE_MS = 1000;
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const { tr } = useLocale();
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const idRef = useRef(0);
   const timersRef = useRef<Map<number, number>>(new Map());
+  const leavingRef = useRef<Set<number>>(new Set());
 
-  const dismiss = useCallback((id: number, invokeOnDismiss = false) => {
+  const finishDismiss = useCallback((id: number) => {
     const timer = timersRef.current.get(id);
     if (timer) {
       window.clearTimeout(timer);
       timersRef.current.delete(id);
     }
-    setToasts((prev) => {
-      const item = prev.find((t) => t.id === id);
-      if (invokeOnDismiss) item?.onDismiss?.();
-      return prev.filter((t) => t.id !== id);
-    });
+    leavingRef.current.delete(id);
+    setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  const dismissToastByKey = useCallback((key: string) => {
-    setToasts((prev) => {
-      const match = prev.find((t) => t.key === key);
-      if (match) {
-        const timer = timersRef.current.get(match.id);
-        if (timer) {
-          window.clearTimeout(timer);
-          timersRef.current.delete(match.id);
-        }
+  const startLeave = useCallback(
+    (id: number, invokeOnDismiss = false) => {
+      if (leavingRef.current.has(id)) return;
+      leavingRef.current.add(id);
+      const timer = timersRef.current.get(id);
+      if (timer) {
+        window.clearTimeout(timer);
+        timersRef.current.delete(id);
       }
-      return prev.filter((t) => t.key !== key);
-    });
-  }, []);
+      setToasts((prev) => {
+        const item = prev.find((t) => t.id === id);
+        if (!item) {
+          leavingRef.current.delete(id);
+          return prev;
+        }
+        if (invokeOnDismiss) item.onDismiss?.();
+        return prev.map((t) => (t.id === id ? { ...t, leaving: true } : t));
+      });
+      const fadeTimer = window.setTimeout(() => finishDismiss(id), FADE_MS);
+      timersRef.current.set(id, fadeTimer);
+    },
+    [finishDismiss],
+  );
+
+  const dismissToastByKey = useCallback(
+    (key: string) => {
+      setToasts((prev) => {
+        const match = prev.find((t) => t.key === key);
+        if (match) startLeave(match.id, true);
+        return prev;
+      });
+    },
+    [startLeave],
+  );
 
   const pushToast = useCallback(
     (item: Omit<ToastItem, "id">) => {
       const id = ++idRef.current;
-      let added = true;
       setToasts((prev) => {
         if (item.key && prev.some((t) => t.key === item.key)) {
-          added = false;
           return prev;
+        }
+        if (!item.persistent) {
+          const timer = window.setTimeout(() => startLeave(id), VISIBLE_MS);
+          timersRef.current.set(id, timer);
         }
         return [...prev, { ...item, id }];
       });
-      if (!added || item.persistent) return;
-      const timer = window.setTimeout(() => dismiss(id), AUTO_DISMISS_MS);
-      timersRef.current.set(id, timer);
     },
-    [dismiss],
+    [startLeave],
   );
 
   const showToast = useCallback((message: string) => pushToast({ kind: "success", message }), [pushToast]);
@@ -147,6 +167,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         window.clearTimeout(timer);
       }
       timersRef.current.clear();
+      leavingRef.current.clear();
     },
     [],
   );
@@ -163,19 +184,19 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           return (
             <div
               key={toast.id}
-              className={`toast toast--${toast.kind}${isNoticeCard ? " toast--notice-card" : ""}`}
+              className={`toast toast--${toast.kind}${isNoticeCard ? " toast--notice-card" : ""}${toast.leaving ? " toast--out" : ""}`}
               role={toast.kind === "error" ? "alert" : "status"}
               tabIndex={toast.onClick ? 0 : undefined}
               onClick={() => {
                 toast.onClick?.();
-                dismiss(toast.id, true);
+                startLeave(toast.id, true);
               }}
               onKeyDown={(e) => {
                 if (!toast.onClick) return;
                 if (e.key === "Enter" || e.key === " ") {
                   e.preventDefault();
                   toast.onClick();
-                  dismiss(toast.id, true);
+                  startLeave(toast.id, true);
                 }
               }}
             >
@@ -214,7 +235,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 aria-label={tr("toast_close")}
                 onClick={(e) => {
                   e.stopPropagation();
-                  dismiss(toast.id, true);
+                  startLeave(toast.id, true);
                 }}
               >
                 ×
