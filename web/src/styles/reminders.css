@@ -253,7 +253,7 @@
   filter: none;
 }
 
-.reminder-fab {
+.btn.reminder-fab {
   display: none;
 }
 
@@ -501,7 +501,7 @@
     display: none;
   }
 
-  .reminder-fab {
+  .btn.reminder-fab {
     display: inline-flex;
     position: fixed;
     right: max(var(--page-pad), var(--safe-right));
@@ -639,8 +639,8 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .reminder-fab {
-    transition: none;
+@media (min-width: 720px) {
+  .btn.reminder-fab {
+    display: none;
   }
 }
