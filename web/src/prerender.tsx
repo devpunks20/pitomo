@@ -1,4 +1,6 @@
-import { renderToString } from "react-dom/server";
+// React 19: `react-dom/server` (browser build) leaves open handles in Node and
+// hangs vite-prerender-plugin after a successful prerender. Use the edge build.
+import { renderToString } from "react-dom/server.edge";
 import { HelmetProvider } from "react-helmet-async";
 import { MemoryRouter } from "react-router-dom";
 import { LocaleProvider } from "./context/LocaleContext";
