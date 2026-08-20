@@ -5,6 +5,7 @@ import { ToastProvider } from "./context/ToastContext";
 import { AuthPage } from "./pages/AuthPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { LandingPage } from "./pages/LandingPage";
+import { PrivacyPage } from "./pages/PrivacyPage";
 import "./styles/dashboard.css";
 import "./styles/pets.css";
 import "./styles/reminders.css";
@@ -18,6 +19,7 @@ export function App() {
         <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/auth" element={<AuthPage />} />
+          <Route path="/privacy" element={<PrivacyPage />} />
           <Route
             path="/app/*"
             element={

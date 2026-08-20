@@ -512,6 +512,39 @@ main {
   color: var(--accent);
 }
 
+.legal-page {
+  max-width: 720px;
+}
+
+.legal-page__updated {
+  margin: 0 0 1.5rem;
+  font-size: 0.95rem;
+}
+
+.legal-page__content {
+  display: grid;
+  gap: 1rem;
+}
+
+.legal-page__content h2 {
+  margin: 1.25rem 0 0;
+  font-size: 1.15rem;
+}
+
+.legal-page__content p,
+.legal-page__content ul {
+  margin: 0;
+  line-height: 1.65;
+}
+
+.legal-page__content ul {
+  padding-left: 1.25rem;
+}
+
+.legal-page__content a {
+  color: var(--accent);
+}
+
 .reveal {
   opacity: 0;
   transform: translateY(var(--section-reveal-distance));

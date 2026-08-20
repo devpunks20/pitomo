@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import { AppShell } from "../components/dashboard/AppShell";
+import { SeoHead } from "../components/SeoHead";
 import { ReminderInboxProvider } from "../context/ReminderInboxContext";
 import { HomePage } from "./dashboard/HomePage";
 import { PetDetailPage } from "./dashboard/PetDetailPage";
@@ -11,7 +12,9 @@ import { SettingsPage } from "./dashboard/SettingsPage";
 
 export function DashboardPage() {
   return (
-    <ReminderInboxProvider>
+    <>
+      <SeoHead title="Кабинет — Pitomo" noindex />
+      <ReminderInboxProvider>
       <AppShell>
         <Routes>
           <Route index element={<HomePage />} />
@@ -25,5 +28,6 @@ export function DashboardPage() {
         </Routes>
       </AppShell>
     </ReminderInboxProvider>
+    </>
   );
 }

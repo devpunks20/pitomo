@@ -18,8 +18,10 @@ const LocaleContext = createContext<LocaleContextValue | null>(null);
 function readStoredLocale(): Locale {
   const user = getStoredUser();
   if (user?.locale && isLocale(user.locale)) return user.locale;
-  const raw = localStorage.getItem(LOCALE_KEY);
-  if (raw && isLocale(raw)) return raw;
+  if (typeof window !== "undefined") {
+    const raw = localStorage.getItem(LOCALE_KEY);
+    if (raw && isLocale(raw)) return raw;
+  }
   return "ru";
 }
 
@@ -32,7 +34,9 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
 
   const setLocale = useCallback(async (next: Locale) => {
     setLocaleState(next);
-    localStorage.setItem(LOCALE_KEY, next);
+    if (typeof window !== "undefined") {
+      localStorage.setItem(LOCALE_KEY, next);
+    }
     const user = getStoredUser();
     if (user) {
       const updated = { ...user, locale: next };

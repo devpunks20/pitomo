@@ -330,6 +330,7 @@ export function Footer() {
           <a href="#how">Как работает</a>
           <a href="#trust">Надёжность</a>
           <Link to="/auth">Начать</Link>
+          <Link to="/privacy">Конфиденциальность</Link>
         </div>
         <p className="muted footer-copy">
           © {new Date().getFullYear()} Pitomo · pitomo.go-rshok.ru

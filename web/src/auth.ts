@@ -6,27 +6,42 @@ const ACCESS_KEY = "pitomo_access_token";
 const REFRESH_KEY = "pitomo_refresh_token";
 const USER_KEY = "pitomo-user";
 
+function readStorage(key: string): string | null {
+  if (typeof window === "undefined") return null;
+  return localStorage.getItem(key);
+}
+
+function writeStorage(key: string, value: string): void {
+  if (typeof window === "undefined") return;
+  localStorage.setItem(key, value);
+}
+
+function removeStorage(key: string): void {
+  if (typeof window === "undefined") return;
+  localStorage.removeItem(key);
+}
+
 export function getAccessToken(): string | null {
-  return localStorage.getItem(ACCESS_KEY);
+  return readStorage(ACCESS_KEY);
 }
 
 export function getRefreshToken(): string | null {
-  return localStorage.getItem(REFRESH_KEY);
+  return readStorage(REFRESH_KEY);
 }
 
 export function setTokens(access: string, refresh?: string | null): void {
-  localStorage.setItem(ACCESS_KEY, access);
-  if (refresh) localStorage.setItem(REFRESH_KEY, refresh);
+  writeStorage(ACCESS_KEY, access);
+  if (refresh) writeStorage(REFRESH_KEY, refresh);
 }
 
 export function clearTokens(): void {
-  localStorage.removeItem(ACCESS_KEY);
-  localStorage.removeItem(REFRESH_KEY);
-  localStorage.removeItem(USER_KEY);
+  removeStorage(ACCESS_KEY);
+  removeStorage(REFRESH_KEY);
+  removeStorage(USER_KEY);
 }
 
 export function getStoredUser(): User | null {
-  const raw = localStorage.getItem(USER_KEY);
+  const raw = readStorage(USER_KEY);
   if (!raw) return null;
   try {
     return JSON.parse(raw) as User;
@@ -36,7 +51,7 @@ export function getStoredUser(): User | null {
 }
 
 export function setStoredUser(user: User): void {
-  localStorage.setItem(USER_KEY, JSON.stringify(user));
+  writeStorage(USER_KEY, JSON.stringify(user));
 }
 
 export function displayName(user: User | null): string {

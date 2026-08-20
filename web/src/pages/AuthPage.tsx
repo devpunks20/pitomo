@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuthLabConfirm } from "../api/authApi";
 import { PitomoLogo } from "../components/Logo";
+import { SeoHead } from "../components/SeoHead";
 import { useLocale } from "../context/LocaleContext";
 import { useTelegramLogin } from "../hooks/useTelegramLogin";
 import { errorCodeToTranslationKey } from "../utils/errors";
@@ -25,7 +26,9 @@ export function AuthPage() {
   const errorMessage = errorCode ? tr(errorCodeToTranslationKey(errorCode)) : tr("error_UNKNOWN");
 
   return (
-    <div className="auth-page">
+    <>
+      <SeoHead title="Вход — Pitomo" noindex />
+      <div className="auth-page">
       <div className="auth-page__inner">
         <Link to="/" className="auth-page__logo" aria-label="Pitomo — на главную">
           <PitomoLogo size={48} />
@@ -94,5 +97,6 @@ export function AuthPage() {
         </Link>
       </div>
     </div>
+    </>
   );
 }
