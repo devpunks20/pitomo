@@ -1,4 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { AnalyticsRouterListener } from "./components/AnalyticsRouterListener";
 import { AuthGate } from "./components/AuthGate";
 import { LocaleProvider } from "./context/LocaleContext";
 import { ToastProvider } from "./context/ToastContext";
@@ -16,6 +17,7 @@ export function App() {
     <LocaleProvider>
       <ToastProvider>
         <BrowserRouter>
+        <AnalyticsRouterListener />
         <Routes>
           <Route path="/" element={<LandingPage />} />
           <Route path="/auth" element={<AuthPage />} />

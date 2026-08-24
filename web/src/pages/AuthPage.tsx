@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { trackEvent } from "../analytics";
 import { useAuthLabConfirm } from "../api/authApi";
 import { PitomoLogo } from "../components/Logo";
 import { SeoHead } from "../components/SeoHead";
@@ -15,7 +16,10 @@ export function AuthPage() {
   const authLab = useAuthLabConfirm();
 
   const { state, errorCode, deeplink, startLogin, cancelLogin, labConfirm, isBusy } = useTelegramLogin({
-    onSuccess: () => navigate(from, { replace: true }),
+    onSuccess: () => {
+      trackEvent("sign_up", { method: "telegram" });
+      navigate(from, { replace: true });
+    },
   });
 
   useEffect(() => {

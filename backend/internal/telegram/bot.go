@@ -13,7 +13,7 @@ import (
 func LoginSuccessMessage(appURL string) string {
 	base := strings.TrimRight(strings.TrimSpace(appURL), "/")
 	if base == "" {
-		base = "https://pitomo.go-rshok.ru"
+		base = "https://pitomo.rpcmesh.com"
 	}
 	return fmt.Sprintf(
 		"🐾 <b>Добро пожаловать в Pitomo!</b>\n\n"+
@@ -27,7 +27,7 @@ func LoginSuccessMessage(appURL string) string {
 func LoginFailedMessage(appURL string) string {
 	base := strings.TrimRight(strings.TrimSpace(appURL), "/")
 	if base == "" {
-		base = "https://pitomo.go-rshok.ru"
+		base = "https://pitomo.rpcmesh.com"
 	}
 	return fmt.Sprintf(
 		"🐾 <b>Не удалось войти в Pitomo</b>\n\n"+

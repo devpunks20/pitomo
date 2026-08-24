@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { trackEvent } from "../../analytics";
 import { createPet, uploadPetPhoto } from "../../api/petsApi";
 import { PassportScanBanner } from "../../components/dashboard/PassportScanBanner";
 import { PetForm } from "../../components/dashboard/PetForm";
@@ -26,6 +27,7 @@ export function PetNewPage() {
         showError("INVALID_ID");
         return;
       }
+      trackEvent("generate_lead", { lead_type: "first_pet" });
       if (photoFile) {
         try {
           await uploadPetPhoto(petId, photoFile);

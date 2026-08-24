@@ -7,6 +7,10 @@ interface ImportMetaEnv {
   readonly VITE_DEFAULT_LOCALE: string;
   readonly VITE_PUBLIC_HOST: string;
   readonly VITE_USE_MOCKS: string;
+  /** GA4 Measurement ID (`G-…`). Empty = analytics disabled. */
+  readonly VITE_GA_MEASUREMENT_ID?: string;
+  /** Yandex Metrika counter number. Empty = analytics disabled. */
+  readonly VITE_YANDEX_METRIKA_ID?: string;
 }
 
 interface ImportMeta {

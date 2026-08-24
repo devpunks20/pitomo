@@ -1,5 +1,6 @@
 import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
+import { trackEvent } from "../analytics";
 import { isAuthenticated } from "../auth";
 import { useTheme } from "../context/ThemeContext";
 import { PitomoLogo } from "./Logo";
@@ -61,7 +62,11 @@ export function Hero() {
             и аккуратно складывает историю здоровья вашего друга в одном красивом профиле.
           </motion.p>
           <motion.div className="hero-actions" variants={fadeUp} transition={{ duration: 0.6, delay: 0.15 }}>
-            <Link to="/auth" className="btn btn-primary">
+            <Link
+              to="/auth"
+              className="btn btn-primary"
+              onClick={() => trackEvent("cta_click", { cta_id: "hero_try", cta_location: "hero" })}
+            >
               Попробовать бесплатно
             </Link>
             <a href="#how" className="btn btn-secondary">
@@ -310,7 +315,16 @@ export function CTA() {
             питомца уже сегодня. Бесплатно на старте.
           </p>
           <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}>
-            <Link to={isAuthenticated() ? "/app" : "/auth"} className="btn btn-primary">
+            <Link
+              to={isAuthenticated() ? "/app" : "/auth"}
+              className="btn btn-primary"
+              onClick={() =>
+                trackEvent("cta_click", {
+                  cta_id: isAuthenticated() ? "cta_cabinet" : "cta_telegram",
+                  cta_location: "cta_section",
+                })
+              }
+            >
               {isAuthenticated() ? "Открыть кабинет" : "Войти через Telegram"}
             </Link>
           </motion.div>
@@ -333,7 +347,7 @@ export function Footer() {
           <Link to="/privacy">Конфиденциальность</Link>
         </div>
         <p className="muted footer-copy">
-          © {new Date().getFullYear()} Pitomo · pitomo.go-rshok.ru
+          © {new Date().getFullYear()} Pitomo · pitomo.rpcmesh.com
         </p>
       </div>
     </footer>
