@@ -10,7 +10,7 @@ pitomo/
 ├── worker/           # Go worker (passport OCR via OpenAI Vision)
 ├── paddleocr-service/ # Python FastAPI + RapidOCR (CPU OCR microservice)
 ├── web/              # React + Vite landing
-├── nginx-app/        # Internal reverse proxy (pitomo.rpcmesh.com)
+├── nginx-app/        # Internal reverse proxy (pitomo.go-rshok.ru)
 ├── .envs/            # Environment files
 ├── scripts/          # init-envs.sh
 └── .docker-volumes/  # Bind mounts (uploads, passport_scans, postgres)
@@ -38,7 +38,7 @@ docker compose -f docker-compose.db.yml up -d
 docker compose up -d --build
 ```
 
-5. Откройте https://pitomo.rpcmesh.com (через shared nginx-proxy) или локально через edge.
+5. Откройте https://pitomo.go-rshok.ru (через shared nginx-proxy) или локально через edge.
 
 ## Локальная разработка frontend
 

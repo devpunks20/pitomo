@@ -3,4 +3,4 @@ Allow: /
 Disallow: /app/
 Disallow: /auth
 
-Sitemap: https://pitomo.rpcmesh.com/sitemap.xml
+Sitemap: https://pitomo.go-rshok.ru/sitemap.xml

@@ -100,6 +100,7 @@ export interface OllamaOCRConfig {
   enabled: boolean;
   base_url: string;
   model: string;
+  recognition_passes: number;
 }
 
 export interface PaddleOCRConfig {

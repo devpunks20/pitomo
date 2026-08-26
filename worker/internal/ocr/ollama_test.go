@@ -35,8 +35,9 @@ func TestOllamaModelNotFoundFallback(t *testing.T) {
 	defer srv.Close()
 
 	p := NewOllamaProvider(ProviderConfig{
-		OllamaBaseURL: srv.URL,
-		OllamaModel:   "qwen2.5vl:7b",
+		OllamaBaseURL:     srv.URL,
+		OllamaModel:       "qwen2.5vl:7b",
+		RecognitionPasses: 1,
 	})
 	result, err := p.ExtractPassport(writeTempImage(t))
 	if err != nil {
@@ -61,8 +62,9 @@ func TestOllamaModelNotFoundNoFallback(t *testing.T) {
 	defer srv.Close()
 
 	p := NewOllamaProvider(ProviderConfig{
-		OllamaBaseURL: srv.URL,
-		OllamaModel:   defaultOllamaModel,
+		OllamaBaseURL:     srv.URL,
+		OllamaModel:       defaultOllamaModel,
+		RecognitionPasses: 1,
 	})
 	_, err := p.ExtractPassport(writeTempImage(t))
 	if err == nil {
@@ -77,5 +79,44 @@ func TestIsOllamaModelNotFound(t *testing.T) {
 	err := fmt.Errorf("ollama status 404: {\"error\":\"model 'qwen2.5vl:7b' not found\"}")
 	if !isOllamaModelNotFound(err) {
 		t.Fatal("expected model not found")
+	}
+}
+
+func TestOllamaMultiPassMerges(t *testing.T) {
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		name := "Rex"
+		if calls == 2 {
+			name = "Max"
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"message": map[string]string{
+				"content": fmt.Sprintf(
+					`{"pet_hints":{"name":"%s","breed":"Lab"},"vaccinations":[],"treatments":[],"raw_notes":""}`,
+					name,
+				),
+			},
+		})
+	}))
+	defer srv.Close()
+
+	p := NewOllamaProvider(ProviderConfig{
+		OllamaBaseURL:     srv.URL,
+		OllamaModel:       defaultOllamaModel,
+		RecognitionPasses: 3,
+	})
+	result, err := p.ExtractPassport(writeTempImage(t))
+	if err != nil {
+		t.Fatalf("ExtractPassport: %v", err)
+	}
+	if calls != 3 {
+		t.Fatalf("expected 3 passes, got %d", calls)
+	}
+	if result.PetHints["name"] != "Rex" {
+		t.Fatalf("expected majority name Rex, got %q", result.PetHints["name"])
+	}
+	if result.PetHints["breed"] != "Lab" {
+		t.Fatalf("unexpected breed: %v", result.PetHints)
 	}
 }

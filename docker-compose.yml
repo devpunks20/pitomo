@@ -164,9 +164,9 @@ services:
       context: .
       dockerfile: nginx-app/Dockerfile
       args:
-        VIRTUAL_HOST: ${VIRTUAL_HOST:-pitomo.rpcmesh.com}
+        VIRTUAL_HOST: ${VIRTUAL_HOST:-pitomo.go-rshok.ru}
         VIRTUAL_PORT: ${VIRTUAL_PORT:-80}
-        LETSENCRYPT_HOST: ${LETSENCRYPT_HOST:-pitomo.rpcmesh.com}
+        LETSENCRYPT_HOST: ${LETSENCRYPT_HOST:-pitomo.go-rshok.ru}
         LETSENCRYPT_EMAIL: ${LETSENCRYPT_EMAIL:-admin@go-rshok.ru}
     container_name: pitomo_nginx
     expose:

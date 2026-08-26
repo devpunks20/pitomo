@@ -347,7 +347,7 @@ export function Footer() {
           <Link to="/privacy">Конфиденциальность</Link>
         </div>
         <p className="muted footer-copy">
-          © {new Date().getFullYear()} Pitomo · pitomo.rpcmesh.com
+          © {new Date().getFullYear()} Pitomo · pitomo.go-rshok.ru
         </p>
       </div>
     </footer>

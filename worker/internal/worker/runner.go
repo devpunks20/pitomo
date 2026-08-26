@@ -12,10 +12,10 @@ import (
 )
 
 type Runner struct {
-	cfg      *config.Config
-	api      *client.Client
+	cfg       *config.Config
+	api       *client.Client
 	extractor *ocr.Extractor
-	workerID string
+	workerID  string
 }
 
 func NewRunner(cfg *config.Config) *Runner {
@@ -26,8 +26,8 @@ func NewRunner(cfg *config.Config) *Runner {
 	}
 	api := client.New(cfg.InternalAPIBase, cfg.InternalWorkerToken)
 	return &Runner{
-		cfg:      cfg,
-		api:      api,
+		cfg: cfg,
+		api: api,
 		extractor: ocr.NewExtractor(func() ocr.ProviderConfig {
 			return resolveOCRConfig(cfg, api)
 		}),
@@ -47,13 +47,14 @@ func resolveOCRConfig(cfg *config.Config, api *client.Client) ocr.ProviderConfig
 		paddleBaseURL = cfg.PaddleOCRBaseURL
 	}
 	return ocr.ProviderConfig{
-		ActiveProvider:   settings.ActiveProvider,
-		OpenAIAPIKey:     settings.OpenAI.APIKey,
-		OpenAIBaseURL:    cfg.OpenAIBaseURL,
-		OpenAIModel:      settings.OpenAI.Model,
-		OllamaBaseURL:    settings.Ollama.BaseURL,
-		OllamaModel:      settings.Ollama.Model,
-		PaddleOCRBaseURL: paddleBaseURL,
+		ActiveProvider:    settings.ActiveProvider,
+		OpenAIAPIKey:      settings.OpenAI.APIKey,
+		OpenAIBaseURL:     cfg.OpenAIBaseURL,
+		OpenAIModel:       settings.OpenAI.Model,
+		OllamaBaseURL:     settings.Ollama.BaseURL,
+		OllamaModel:       settings.Ollama.Model,
+		RecognitionPasses: settings.Ollama.RecognitionPasses,
+		PaddleOCRBaseURL:  paddleBaseURL,
 	}
 }
 

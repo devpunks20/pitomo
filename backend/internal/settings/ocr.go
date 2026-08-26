@@ -36,6 +36,12 @@ const DefaultOllamaBaseURL = "http://pitomo-ollama:11434"
 const DefaultPaddleOCRBaseURL = "http://pitomo-paddleocr:8080"
 const DefaultOpenAIModel = "gpt-4o-mini"
 
+const (
+	DefaultRecognitionPasses = 2
+	MinRecognitionPasses     = 1
+	MaxRecognitionPasses     = 8
+)
+
 type OpenAIConfig struct {
 	Enabled bool   `json:"enabled"`
 	APIKey  string `json:"api_key"`
@@ -43,9 +49,10 @@ type OpenAIConfig struct {
 }
 
 type OllamaConfig struct {
-	Enabled bool   `json:"enabled"`
-	BaseURL string `json:"base_url"`
-	Model   string `json:"model"`
+	Enabled           bool   `json:"enabled"`
+	BaseURL           string `json:"base_url"`
+	Model             string `json:"model"`
+	RecognitionPasses int    `json:"recognition_passes"`
 }
 
 type PaddleOCRConfig struct {
@@ -68,9 +75,10 @@ func DefaultOCRSettings() OCRSettings {
 			Model:   DefaultOpenAIModel,
 		},
 		Ollama: OllamaConfig{
-			Enabled: false,
-			BaseURL: DefaultOllamaBaseURL,
-			Model:   DefaultOllamaModel,
+			Enabled:           false,
+			BaseURL:           DefaultOllamaBaseURL,
+			Model:             DefaultOllamaModel,
+			RecognitionPasses: DefaultRecognitionPasses,
 		},
 		PaddleOCR: PaddleOCRConfig{
 			Enabled: false,
@@ -154,9 +162,21 @@ func normalizeOCR(cfg *OCRSettings) {
 	if cfg.Ollama.Model == "" {
 		cfg.Ollama.Model = DefaultOllamaModel
 	}
+	cfg.Ollama.RecognitionPasses = ClampRecognitionPasses(cfg.Ollama.RecognitionPasses)
 	if cfg.PaddleOCR.BaseURL == "" {
 		cfg.PaddleOCR.BaseURL = DefaultPaddleOCRBaseURL
 	}
+}
+
+// ClampRecognitionPasses clamps multi-pass OCR count to 1..8 (default 2 when out of range low).
+func ClampRecognitionPasses(n int) int {
+	if n < MinRecognitionPasses {
+		return DefaultRecognitionPasses
+	}
+	if n > MaxRecognitionPasses {
+		return MaxRecognitionPasses
+	}
+	return n
 }
 
 func validateOCR(cfg *OCRSettings) error {

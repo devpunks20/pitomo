@@ -1,7 +1,7 @@
 # SEO Setup — Pitomo
 
-**Production URL:** https://pitomo.rpcmesh.com  
-**Preferred host:** non-www (`pitomo.rpcmesh.com`)  
+**Production URL:** https://pitomo.go-rshok.ru  
+**Preferred host:** non-www (`pitomo.go-rshok.ru`)  
 **Stack:** Vite + React SPA  
 **Date:** 2026-08-20  
 **Market:** RU (primary)
@@ -27,8 +27,8 @@
 
 **Перед ручными шагами SEO** убедитесь, что после деплоя открываются:
 
-- https://pitomo.rpcmesh.com/robots.txt  
-- https://pitomo.rpcmesh.com/sitemap.xml  
+- https://pitomo.go-rshok.ru/robots.txt  
+- https://pitomo.go-rshok.ru/sitemap.xml  
 
 ---
 
@@ -40,19 +40,19 @@
 
 1. Откройте [Google Search Console](https://search.google.com/search-console).
 2. Нажмите **Добавить ресурс**.
-3. Выберите тип **Домен** и введите: `pitomo.rpcmesh.com` (без `https://`).
+3. Выберите тип **Домен** и введите: `pitomo.go-rshok.ru` (без `https://`).
 4. Скопируйте предложенную **TXT-запись** (`google-site-verification=…`).
 5. У регистратора DNS добавьте эту TXT-запись для зоны домена → подождите 5–60 минут (иногда до суток).
 6. В GSC нажмите **Подтвердить** → статус «Подтверждено».
 7. Слева откройте **Файлы Sitemap** → **Добавить новую карту сайта**.
-8. Вставьте: `https://pitomo.rpcmesh.com/sitemap.xml` → **Отправить**.
-9. Сверху в поле **Проверка URL** вставьте `https://pitomo.rpcmesh.com/` → дождитесь отчёта. Проверьте:
+8. Вставьте: `https://pitomo.go-rshok.ru/sitemap.xml` → **Отправить**.
+9. Сверху в поле **Проверка URL** вставьте `https://pitomo.go-rshok.ru/` → дождитесь отчёта. Проверьте:
    - HTTP **200**;
    - индексирование **разрешено**;
-   - canonical = `https://pitomo.rpcmesh.com/`;
+   - canonical = `https://pitomo.go-rshok.ru/`;
    - в HTML (rendered) виден H1 про цифровой паспорт питомца.
 10. Нажмите **Запросить индексирование**.
-11. Повторите шаги 9–10 для `https://pitomo.rpcmesh.com/privacy`.
+11. Повторите шаги 9–10 для `https://pitomo.go-rshok.ru/privacy`.
 12. `/app` и `/auth` **не** запрашивайте — они закрыты от индекса (`noindex` + robots).
 13. **Настройки → Пользователи и разрешения** — добавьте минимум двух владельцев; включите email-уведомления.
 
@@ -68,7 +68,7 @@
 1. Откройте [Google Analytics](https://analytics.google.com/) → **Администратор** → **Создать ресурс**.
 2. Название: `Pitomo Production`.
 3. Часовой пояс: `(GMT+03:00) Moscow`, валюта: `RUB`.
-4. Платформа **Веб** → URL: `https://pitomo.rpcmesh.com`.
+4. Платформа **Веб** → URL: `https://pitomo.go-rshok.ru`.
 5. Скопируйте **Measurement ID** вида `G-XXXXXXXXXX`.
 6. Передайте ID разработчику (вставка в `web/index.html` + деплой) **или** попросите агента вставить тег.
 7. После деплоя: откройте сайт → в GA4 **Отчёты → В реальном времени** — должен появиться визит.
@@ -98,7 +98,7 @@
 
 ## A3. Google Ads (реклама)
 
-Можно запустить кампанию сразу на `https://pitomo.rpcmesh.com/`, но **без GA4 не будет данных о регистрациях и цене лида**.
+Можно запустить кампанию сразу на `https://pitomo.go-rshok.ru/`, но **без GA4 не будет данных о регистрациях и цене лида**.
 
 1. Откройте [Google Ads](https://ads.google.com/) — создайте или войдите в аккаунт.
 2. **Инструменты → Связанные аккаунты → Google Analytics 4** — свяжите ресурс из A2.
@@ -107,7 +107,7 @@
 5. Final URL с UTM (только строчные буквы):
 
 ```
-https://pitomo.rpcmesh.com/?utm_source=google&utm_medium=cpc&utm_campaign=pitomo_launch&utm_content=hero_cta
+https://pitomo.go-rshok.ru/?utm_source=google&utm_medium=cpc&utm_campaign=pitomo_launch&utm_content=hero_cta
 ```
 
 6. Не ставьте UTM на внутренние ссылки сайта (меню, footer).
@@ -120,9 +120,9 @@ https://pitomo.rpcmesh.com/?utm_source=google&utm_medium=cpc&utm_campaign=pitomo
 ### A4.1. Яндекс Вебмастер
 
 1. Откройте [Яндекс Вебмастер](https://webmaster.yandex.ru/).
-2. **Добавить сайт** → `https://pitomo.rpcmesh.com`.
+2. **Добавить сайт** → `https://pitomo.go-rshok.ru`.
 3. Подтвердите права (DNS TXT / meta-тег / HTML-файл). **Не удаляйте** файл/запись подтверждения.
-4. Раздел с sitemap → добавьте: `https://pitomo.rpcmesh.com/sitemap.xml`.
+4. Раздел с sitemap → добавьте: `https://pitomo.go-rshok.ru/sitemap.xml`.
 5. Проверьте **robots.txt** инструментом Вебмастера (должен быть Allow `/`, Disallow `/app/` и `/auth`).
 6. Укажите **регион** сайта, если продукт ориентирован на конкретный регион.
 7. Запросите **переобход** главной и `/privacy` (ориентир 3–7 дней, без гарантии попадания в выдачу).
@@ -130,7 +130,7 @@ https://pitomo.rpcmesh.com/?utm_source=google&utm_medium=cpc&utm_campaign=pitomo
 
 ### A4.2. Яндекс Метрика
 
-1. [Яндекс Метрика](https://metrica.yandex.ru/) → создайте счётчик для `https://pitomo.rpcmesh.com`.
+1. [Яндекс Метрика](https://metrica.yandex.ru/) → создайте счётчик для `https://pitomo.go-rshok.ru`.
 2. Установите код счётчика на сайт (через разработчика / агента) — без дублей с GA4/GTM, если не задумано.
 3. Цели (минимум):
    - клик «Попробовать» / переход на `/auth`;
@@ -153,7 +153,7 @@ https://pitomo.rpcmesh.com/?utm_source=google&utm_medium=cpc&utm_campaign=pitomo
 
 1. [Bing Webmaster Tools](https://www.bing.com/webmasters/).
 2. Добавьте сайт **или** импортируйте подтверждённый ресурс из Google Search Console.
-3. Отправьте sitemap: `https://pitomo.rpcmesh.com/sitemap.xml`.
+3. Отправьте sitemap: `https://pitomo.go-rshok.ru/sitemap.xml`.
 
 Покрывает Bing и частично видимость в Yahoo / DuckDuckGo.
 

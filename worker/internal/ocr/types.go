@@ -16,8 +16,8 @@ const DefaultPaddleOCRBaseURL = "http://pitomo-paddleocr:8080"
 
 // PaddleOCRBlock is a single text region from the PaddleOCR service.
 type PaddleOCRBlock struct {
-	Text       string    `json:"text"`
-	Confidence float64   `json:"confidence"`
+	Text       string     `json:"text"`
+	Confidence float64    `json:"confidence"`
 	Box        [4]float64 `json:"box"` // x1, y1, x2, y2
 }
 
@@ -29,13 +29,14 @@ type PaddleOCRResponse struct {
 
 // ProviderConfig holds runtime OCR provider settings (from internal API or env fallback).
 type ProviderConfig struct {
-	ActiveProvider   string
-	OpenAIAPIKey     string
-	OpenAIBaseURL    string
-	OpenAIModel      string
-	OllamaBaseURL    string
-	OllamaModel      string
-	PaddleOCRBaseURL string
+	ActiveProvider    string
+	OpenAIAPIKey      string
+	OpenAIBaseURL     string
+	OpenAIModel       string
+	OllamaBaseURL     string
+	OllamaModel       string
+	RecognitionPasses int
+	PaddleOCRBaseURL  string
 }
 
 func emptyResult(note string) *ExtractionResult {

@@ -247,3 +247,73 @@ export async function putOCRSettings(data: OCRSettings): Promise<OCRSettings> {
     body: JSON.stringify(data),
   });
 }
+
+export type OllamaTagsResponse = {
+  models?: Array<{ name: string; size?: number; digest?: string; modified_at?: string }>;
+};
+
+export async function getOllamaTags(): Promise<OllamaTagsResponse> {
+  return adminJSON<OllamaTagsResponse>("/admin/api/settings/ocr/ollama/tags");
+}
+
+export type OllamaPullEvent = {
+  phase: "start" | "progress" | "done" | "error";
+  model?: string;
+  status?: string;
+  digest?: string;
+  total?: number;
+  completed?: number;
+  percent?: number;
+  message?: string;
+};
+
+export async function pullOllamaModel(
+  model: string,
+  onEvent: (ev: OllamaPullEvent) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  const res = await adminFetch("/admin/api/settings/ocr/ollama/pull", {
+    method: "POST",
+    body: JSON.stringify({ model }),
+    signal,
+  });
+  if (!res.body) {
+    throw new Error("streaming unsupported");
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop() ?? "";
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+      let ev: OllamaPullEvent;
+      try {
+        ev = JSON.parse(trimmed) as OllamaPullEvent;
+      } catch {
+        continue;
+      }
+      onEvent(ev);
+      if (ev.phase === "error") {
+        throw new Error(ev.message || "ollama pull failed");
+      }
+    }
+  }
+  if (buffer.trim()) {
+    try {
+      const ev = JSON.parse(buffer.trim()) as OllamaPullEvent;
+      onEvent(ev);
+      if (ev.phase === "error") {
+        throw new Error(ev.message || "ollama pull failed");
+      }
+    } catch (e) {
+      if (!(e instanceof SyntaxError)) throw e;
+    }
+  }
+}
+

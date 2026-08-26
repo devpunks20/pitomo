@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bot, Cpu, Eye, EyeOff, ScanLine } from "lucide-react";
+import { Bot, Cpu, Download, Eye, EyeOff, RefreshCw, ScanLine } from "lucide-react";
 import * as api from "../api";
 import { Select, type SelectOption } from "../components/ui/Select";
+import { LoaderInline } from "../components/ui/Loader";
 import { ToggleSwitch } from "../components/ui/ToggleSwitch";
 import { useToast } from "../context/ToastContext";
 import { useI18n } from "../i18n";
@@ -10,6 +11,27 @@ import type { OCRProvider, OCRSettings } from "../types";
 
 const DEFAULT_OLLAMA_BASE_URL = "http://pitomo-ollama:11434";
 const DEFAULT_PADDLEOCR_BASE_URL = "http://pitomo-paddleocr:8080";
+const DEFAULT_RECOGNITION_PASSES = 2;
+
+const PASS_OPTIONS: SelectOption[] = Array.from({ length: 8 }, (_, i) => {
+  const n = i + 1;
+  return { value: String(n), label: String(n) };
+});
+
+function clampPasses(n: number): number {
+  if (!Number.isFinite(n) || n < 1) return DEFAULT_RECOGNITION_PASSES;
+  if (n > 8) return 8;
+  return Math.round(n);
+}
+
+function isOllamaModelInstalled(installed: string[], model: string): boolean {
+  const want = model.trim().toLowerCase();
+  if (!want) return false;
+  return installed.some((name) => {
+    const got = name.trim().toLowerCase();
+    return got === want || got.startsWith(`${want}-`);
+  });
+}
 
 /** OpenAI vision models, cheapest → most expensive. IDs must match backend OpenAIModels. */
 const OPENAI_MODEL_IDS = [
@@ -59,6 +81,7 @@ function settingsFromServer(data: OCRSettings): OCRSettings {
       enabled: data.ollama.enabled,
       base_url: data.ollama.base_url || DEFAULT_OLLAMA_BASE_URL,
       model: data.ollama.model || "qwen2.5vl:3b",
+      recognition_passes: clampPasses(data.ollama.recognition_passes ?? DEFAULT_RECOGNITION_PASSES),
     },
     paddleocr: {
       enabled: data.paddleocr.enabled,
@@ -87,6 +110,9 @@ export default function AiSettingsPage() {
   const [apiKeyInput, setApiKeyInput] = useState("");
   const [apiKeyReplacing, setApiKeyReplacing] = useState(false);
   const [showApiKey, setShowApiKey] = useState(false);
+  const [pullPercent, setPullPercent] = useState<number | null>(null);
+  const [pullStatus, setPullStatus] = useState("");
+  const pullAbortRef = useRef<AbortController | null>(null);
 
   const settingsQ = useQuery({
     queryKey: ["ocrSettings"],
@@ -94,6 +120,14 @@ export default function AiSettingsPage() {
   });
 
   const saved = settingsQ.data;
+
+  const tagsQ = useQuery({
+    queryKey: ["ollamaTags", saved?.ollama.base_url],
+    queryFn: () => api.getOllamaTags(),
+    enabled: Boolean(saved?.ollama.base_url),
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
 
   useEffect(() => {
     if (!saved || dirty) return;
@@ -131,10 +165,27 @@ export default function AiSettingsPage() {
     return curated;
   }, [draft?.ollama.model, t]);
 
+  const installedModels = useMemo(
+    () => (tagsQ.data?.models ?? []).map((m) => m.name).filter(Boolean),
+    [tagsQ.data],
+  );
+
+  const modelInstalled = useMemo(() => {
+    if (!draft?.ollama.model || tagsQ.isError) return null;
+    if (!tagsQ.isSuccess) return null;
+    return isOllamaModelInstalled(installedModels, draft.ollama.model);
+  }, [draft?.ollama.model, installedModels, tagsQ.isError, tagsQ.isSuccess]);
+
   const saveMut = useMutation({
     mutationFn: async () => {
       if (!draft) throw new Error("no draft");
-      const payload: OCRSettings = { ...draft };
+      const payload: OCRSettings = {
+        ...draft,
+        ollama: {
+          ...draft.ollama,
+          recognition_passes: clampPasses(draft.ollama.recognition_passes),
+        },
+      };
 
       if (apiKeyReplacing && apiKeyInput.trim()) {
         payload.openai.api_key = apiKeyInput.trim();
@@ -154,8 +205,48 @@ export default function AiSettingsPage() {
       setShowApiKey(false);
       showToast(t("ai_settings.saved"), "ok");
       void qc.invalidateQueries({ queryKey: ["ocrSettings"] });
+      void qc.invalidateQueries({ queryKey: ["ollamaTags"] });
     },
     onError: (e: Error) => showError(e),
+  });
+
+  const pullMut = useMutation({
+    mutationFn: async (model: string) => {
+      pullAbortRef.current?.abort();
+      const ac = new AbortController();
+      pullAbortRef.current = ac;
+      setPullPercent(0);
+      setPullStatus("");
+      await api.pullOllamaModel(
+        model,
+        (ev) => {
+          if (ev.phase === "progress") {
+            if (typeof ev.percent === "number" && ev.percent > 0) {
+              setPullPercent(Math.min(100, Math.round(ev.percent)));
+            }
+            if (ev.status) setPullStatus(ev.status);
+          } else if (ev.phase === "done") {
+            setPullPercent(100);
+            setPullStatus(ev.message || "");
+          }
+        },
+        ac.signal,
+      );
+    },
+    onSuccess: () => {
+      showToast(t("ai_settings.ollama_pull_done"), "ok");
+      void qc.invalidateQueries({ queryKey: ["ollamaTags"] });
+      setTimeout(() => {
+        setPullPercent(null);
+        setPullStatus("");
+      }, 1200);
+    },
+    onError: (e: Error) => {
+      setPullPercent(null);
+      setPullStatus("");
+      if (e.name === "AbortError") return;
+      showError(e);
+    },
   });
 
   const setProvider = (provider: ProviderCode) => {
@@ -368,7 +459,7 @@ export default function AiSettingsPage() {
                 id="ollama-model"
                 className="admin-select-wrap--block"
                 value={draft.ollama.model}
-                disabled={saveMut.isPending}
+                disabled={saveMut.isPending || pullMut.isPending}
                 options={ollamaModelOptions}
                 aria-label={t("ai_settings.model")}
                 onChange={(e) => {
@@ -377,6 +468,91 @@ export default function AiSettingsPage() {
                 }}
               />
               <p className="provider-field-hint">{t("ai_settings.ollama_model_hint")}</p>
+            </div>
+
+            <div className="provider-field">
+              <span className="provider-field-label">{t("ai_settings.ollama_download")}</span>
+              <div className="provider-ollama-actions">
+                <button
+                  type="button"
+                  className="btn-ghost provider-ollama-btn"
+                  disabled={pullMut.isPending || !draft.ollama.model || modelInstalled === true}
+                  onClick={() => pullMut.mutate(draft.ollama.model)}
+                >
+                  {pullMut.isPending ? (
+                    <LoaderInline showLabel label={t("ai_settings.ollama_pulling")} />
+                  ) : (
+                    <>
+                      <Download className="w-3.5 h-3.5" aria-hidden />
+                      {t("ai_settings.ollama_pull")}
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  className="btn-ghost provider-ollama-btn"
+                  disabled={pullMut.isPending || tagsQ.isFetching}
+                  onClick={() => void tagsQ.refetch()}
+                  aria-label={t("ai_settings.ollama_pull_refresh")}
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${tagsQ.isFetching ? "animate-spin" : ""}`} aria-hidden />
+                  {t("ai_settings.ollama_pull_refresh")}
+                </button>
+              </div>
+              {modelInstalled === true ? (
+                <p className="provider-field-hint provider-status--ok">
+                  {t("ai_settings.ollama_model_status_installed")}
+                </p>
+              ) : modelInstalled === false ? (
+                <p className="provider-field-hint provider-status--warn">
+                  {t("ai_settings.ollama_model_status_missing")}
+                </p>
+              ) : tagsQ.isError ? (
+                <p className="provider-field-hint provider-status--warn">
+                  {t("ai_settings.ollama_unreachable")}
+                </p>
+              ) : tagsQ.isFetching ? (
+                <p className="provider-field-hint">{t("common.loading")}</p>
+              ) : (
+                <p className="provider-field-hint">{t("ai_settings.ollama_model_status_unknown")}</p>
+              )}
+              {pullPercent != null ? (
+                <div
+                  className="provider-pull-progress"
+                  role="progressbar"
+                  aria-valuenow={pullPercent}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                >
+                  <div className="provider-pull-progress-bar" style={{ width: `${pullPercent}%` }} />
+                  <span className="provider-pull-progress-label">
+                    {pullPercent}%{pullStatus ? ` — ${pullStatus}` : ""}
+                  </span>
+                </div>
+              ) : null}
+            </div>
+
+            <div className="provider-field">
+              <label htmlFor="ollama-passes">{t("ai_settings.recognition_passes")}</label>
+              <Select
+                id="ollama-passes"
+                className="admin-select-wrap--block"
+                value={String(clampPasses(draft.ollama.recognition_passes))}
+                disabled={saveMut.isPending}
+                options={PASS_OPTIONS}
+                aria-label={t("ai_settings.recognition_passes")}
+                onChange={(e) => {
+                  setDraft({
+                    ...draft,
+                    ollama: {
+                      ...draft.ollama,
+                      recognition_passes: clampPasses(Number(e.target.value)),
+                    },
+                  });
+                  setDirty(true);
+                }}
+              />
+              <p className="provider-field-hint">{t("ai_settings.recognition_passes_hint")}</p>
             </div>
           </div>
         </section>

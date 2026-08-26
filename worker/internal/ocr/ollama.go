@@ -41,46 +41,68 @@ func (p *OllamaProvider) ExtractPassport(imagePath string) (*ExtractionResult, e
 		model = defaultOllamaModel
 	}
 
-	result, err := p.chat(baseURL, model, b64)
-	if err != nil && isOllamaContextExceeded(err) {
-		smaller, encErr := encodeImageForOllama(imagePath, ollamaVisionRetryDim)
-		if encErr == nil {
-			result, err = p.chat(baseURL, model, smaller)
+	passes := ClampRecognitionPasses(p.cfg.RecognitionPasses)
+	results := make([]*ExtractionResult, 0, passes)
+	var lastErr error
+
+	for i := 0; i < passes; i++ {
+		result, err := p.chat(baseURL, model, b64)
+		if err != nil && isOllamaContextExceeded(err) {
+			smaller, encErr := encodeImageForOllama(imagePath, ollamaVisionRetryDim)
+			if encErr == nil {
+				result, err = p.chat(baseURL, model, smaller)
+			}
 		}
-	}
-	if err != nil && isOllamaModelNotFound(err) && model != defaultOllamaModel {
-		fallback, fbErr := p.chat(baseURL, defaultOllamaModel, b64)
-		if fbErr != nil {
-			return nil, fmt.Errorf(
-				"ollama model %q not found (run: docker exec pitomo_ollama ollama pull %s); fallback %q also failed: %v",
-				model, model, defaultOllamaModel, fbErr,
+		if err != nil && isOllamaModelNotFound(err) && model != defaultOllamaModel {
+			fallback, fbErr := p.chat(baseURL, defaultOllamaModel, b64)
+			if fbErr != nil {
+				return nil, fmt.Errorf(
+					"ollama model %q not found (run: docker exec pitomo_ollama ollama pull %s); fallback %q also failed: %v",
+					model, model, defaultOllamaModel, fbErr,
+				)
+			}
+			normalizeResult(fallback)
+			note := fmt.Sprintf(
+				"Ollama model %q not installed — used fallback %q. Pull the selected model: docker exec pitomo_ollama ollama pull %s",
+				model, defaultOllamaModel, model,
 			)
+			if fallback.RawNotes == "" {
+				fallback.RawNotes = note
+			} else {
+				fallback.RawNotes = note + "\n" + fallback.RawNotes
+			}
+			if fallback.PetHints == nil {
+				fallback.PetHints = map[string]string{}
+			}
+			// Switch remaining passes to the installed fallback model.
+			model = defaultOllamaModel
+			results = append(results, fallback)
+			lastErr = nil
+			continue
 		}
-		normalizeResult(fallback)
-		note := fmt.Sprintf(
-			"Ollama model %q not installed — used fallback %q. Pull the selected model: docker exec pitomo_ollama ollama pull %s",
-			model, defaultOllamaModel, model,
-		)
-		if fallback.RawNotes == "" {
-			fallback.RawNotes = note
-		} else {
-			fallback.RawNotes = note + "\n" + fallback.RawNotes
+		if err != nil {
+			lastErr = err
+			if isOllamaModelNotFound(err) {
+				return nil, fmt.Errorf(
+					"ollama model %q not found — run: docker exec pitomo_ollama ollama pull %s",
+					model, model,
+				)
+			}
+			// Keep successful passes; fail only if none succeed.
+			continue
 		}
-		if fallback.PetHints == nil {
-			fallback.PetHints = map[string]string{}
-		}
-		return fallback, nil
+		normalizeResult(result)
+		results = append(results, result)
+		lastErr = nil
 	}
-	if err != nil {
-		if isOllamaModelNotFound(err) {
-			return nil, fmt.Errorf(
-				"ollama model %q not found — run: docker exec pitomo_ollama ollama pull %s",
-				model, model,
-			)
+
+	if len(results) == 0 {
+		if lastErr != nil {
+			return nil, lastErr
 		}
-		return nil, err
+		return nil, fmt.Errorf("ollama multi-pass: no successful passes")
 	}
-	return result, nil
+	return MergeExtractionResults(results), nil
 }
 
 func (p *OllamaProvider) chat(baseURL, model, imageB64 string) (*ExtractionResult, error) {

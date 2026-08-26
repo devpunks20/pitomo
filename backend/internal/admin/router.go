@@ -21,6 +21,8 @@ func Mount(r chi.Router, authSvc *auth.Service, h *Handler) {
 
 		ar.Get("/settings/ocr", h.getOCRSettingsHandler)
 		ar.Put("/settings/ocr", h.putOCRSettingsHandler)
+		ar.Get("/settings/ocr/ollama/tags", h.getOllamaTagsHandler)
+		ar.Post("/settings/ocr/ollama/pull", h.postOllamaPullHandler)
 
 		ar.Post("/{resource}/bulk-delete", h.bulkDeleteHandler)
 		ar.Get("/{resource}/export", h.exportHandler)

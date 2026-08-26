@@ -47,13 +47,14 @@ func Load() *Config {
 // OCRProviderConfig returns env-based OCR settings used when the internal API is unavailable.
 func (c *Config) OCRProviderConfig() ocr.ProviderConfig {
 	return ocr.ProviderConfig{
-		ActiveProvider: c.VisionProvider,
-		OpenAIAPIKey:   c.OpenAIAPIKey,
-		OpenAIBaseURL:  c.OpenAIBaseURL,
-		OpenAIModel:    c.OpenAIVisionModel,
-		OllamaBaseURL:    c.OllamaBaseURL,
-		OllamaModel:      c.OllamaModel,
-		PaddleOCRBaseURL: c.PaddleOCRBaseURL,
+		ActiveProvider:    c.VisionProvider,
+		OpenAIAPIKey:      c.OpenAIAPIKey,
+		OpenAIBaseURL:     c.OpenAIBaseURL,
+		OpenAIModel:       c.OpenAIVisionModel,
+		OllamaBaseURL:     c.OllamaBaseURL,
+		OllamaModel:       c.OllamaModel,
+		RecognitionPasses: ocr.ClampRecognitionPasses(0),
+		PaddleOCRBaseURL:  c.PaddleOCRBaseURL,
 	}
 }
 

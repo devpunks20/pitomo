@@ -91,9 +91,10 @@ type OCRSettingsResponse struct {
 		Model   string `json:"model"`
 	} `json:"openai"`
 	Ollama struct {
-		Enabled bool   `json:"enabled"`
-		BaseURL string `json:"base_url"`
-		Model   string `json:"model"`
+		Enabled           bool   `json:"enabled"`
+		BaseURL           string `json:"base_url"`
+		Model             string `json:"model"`
+		RecognitionPasses int    `json:"recognition_passes"`
 	} `json:"ollama"`
 	PaddleOCR struct {
 		Enabled bool   `json:"enabled"`
