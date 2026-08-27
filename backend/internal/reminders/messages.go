@@ -37,7 +37,7 @@ func FormatNotification(locale, kind, title, petLabel string, remindAt time.Time
 	when := remindAt.In(Moscow).Format("02.01.2006 15:04")
 	base := strings.TrimRight(strings.TrimSpace(publicBaseURL), "/")
 	if base == "" {
-		base = "https://pitomo.go-rshok.ru"
+		base = "https://pitomo.rpcmesh.com"
 	}
 	link := html.EscapeString(base + "/app/reminders")
 

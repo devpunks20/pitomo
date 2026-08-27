@@ -1,6 +1,6 @@
 # Analytics Setup — Pitomo
 
-**Production URL:** https://pitomo.go-rshok.ru  
+**Production URL:** https://pitomo.rpcmesh.com  
 **Date:** 2026-08-21  
 **Market:** RU (primary)
 
@@ -36,7 +36,7 @@
 1. Откройте [Google Analytics](https://analytics.google.com/).
 2. **Администратор → Создать ресурс** → название `Pitomo Production`.
 3. Часовой пояс: Moscow, валюта: RUB.
-4. Платформа **Веб** → URL `https://pitomo.go-rshok.ru`.
+4. Платформа **Веб** → URL `https://pitomo.rpcmesh.com`.
 5. Скопируйте **Measurement ID** (`G-XXXXXXXXXX`).
 6. Передайте ID разработчику **или** добавьте в GitHub secret `ENV_FRONT` / файл `.envs/.env.front`:
 
@@ -56,7 +56,7 @@ VITE_GA_MEASUREMENT_ID=G-XXXXXXXXXX
 ## A2. Яндекс Метрика
 
 1. Откройте [Яндекс Метрику](https://metrica.yandex.ru/).
-2. **Добавить счётчик** → адрес `https://pitomo.go-rshok.ru`.
+2. **Добавить счётчик** → адрес `https://pitomo.rpcmesh.com`.
 3. Скопируйте **номер счётчика** (только цифры).
 4. Добавьте в тот же `.env.front` / `ENV_FRONT`:
 
@@ -81,7 +81,7 @@ VITE_YANDEX_METRIKA_ID=12345678
 3. Final URL с UTM:
 
 ```
-https://pitomo.go-rshok.ru/?utm_source=google&utm_medium=cpc&utm_campaign=pitomo_launch
+https://pitomo.rpcmesh.com/?utm_source=google&utm_medium=cpc&utm_campaign=pitomo_launch
 ```
 
 ## A4. Яндекс Директ (опционально)

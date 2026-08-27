@@ -83,7 +83,7 @@ export function PrivacyPage() {
               <h2>8. Контакты</h2>
               <p>
                 По вопросам обработки персональных данных:{" "}
-                <a href="mailto:privacy@pitomo.go-rshok.ru">privacy@pitomo.go-rshok.ru</a>
+                <a href="mailto:privacy@pitomo.rpcmesh.com">privacy@pitomo.rpcmesh.com</a>
               </p>
             </div>
           </div>

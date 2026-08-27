@@ -4,7 +4,7 @@ set -euo pipefail
 
 BASE_URL="${PITOMO_BASE_URL:-http://127.0.0.1:8080}"
 # Prefer nginx lab publish; override for edge HTTPS:
-#   PITOMO_BASE_URL=https://pitomo.go-rshok.ru ./scripts/smoke-health.sh
+#   PITOMO_BASE_URL=https://pitomo.rpcmesh.com ./scripts/smoke-health.sh
 
 url="${BASE_URL%/}/api/health"
 echo "GET $url"
