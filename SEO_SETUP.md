@@ -3,27 +3,29 @@
 **Production URL:** https://pitomo.rpcmesh.com  
 **Preferred host:** non-www (`pitomo.rpcmesh.com`)  
 **Stack:** Vite + React SPA  
-**Date:** 2026-08-20  
+**Date:** 2026-08-27  
 **Market:** RU (primary)
 
 ### Status matrix
 
 | Area | Status | Notes |
 |------|--------|-------|
-| Technical SEO in code | ✅ done | robots, sitemap, meta/OG/JSON-LD, prerender `/`, `/privacy`, noindex `/app` `/auth` |
-| Google Search Console | ⬜ владелец | нужен DNS TXT |
-| GA4 tag in code | ✅ код готов | нужны ID в `ENV_FRONT` — см. `ANALYTICS_SETUP.md` |
-| Google Ads | ⬜ владелец | после GA4 |
+| Technical SEO in code | ✅ done | robots, sitemap, meta/OG/JSON-LD, prerender `/`, `/privacy`, noindex `/app` `/auth`, favicon |
+| Google Search Console | ⬜ владелец | нужен DNS TXT — см. Part A1 |
+| GA4 in code | ✅ done | модуль `web/src/analytics/*`, ID `G-ZZHBM0F1VG` — см. **`ANALYTICS_SETUP.md`** |
+| GA4 data on prod | ⚠️ после deploy | проверить `collect` + Realtime; `ENV_FRONT` + redeploy |
+| Google Ads | ⬜ владелец | после GA4 key events |
 | Яндекс Вебмастер / Метрика | ✅ код Метрики готов | счётчик + ID в secrets — см. `ANALYTICS_SETUP.md` |
 | Bing Webmaster | ⬜ по желанию | можно импорт из GSC |
 
 ### Не сделано агентом
 
-- Google / Яндекс **кабинеты** и реальные ID счётчиков — за владельцем (`ANALYTICS_SETUP.md`)
-- Consent Mode / cookie-баннер не внедрялись
-- Кабинеты GSC / Ads / Яндекс Вебмастер (индексация) — по `SEO_SETUP.md` Part A
+- GSC / Яндекс Вебмастер / Ads / Директ — кабинеты за владельцем
+- Consent Mode / cookie-баннер
+- Favicon в выдаче Google — подтягивается отдельно, 1–2 недели после индексации
+- Metrika counter ID в secrets
 
-Пока ID пустые, теги на проде не загружаются (безопасный no-op).
+**Аналитика:** полная инструкция в **`ANALYTICS_SETUP.md`** (обновляется после web-analytics skill).
 
 **Перед ручными шагами SEO** убедитесь, что после деплоя открываются:
 
@@ -63,36 +65,27 @@
 
 ## A2. Google Analytics 4 (измерение)
 
-Без этого Google Ads не покажет нормальные конверсии.
+> **Не путать с Search Console (A1).** GSC — индексация. GA4 — визиты и конверсии.
 
-1. Откройте [Google Analytics](https://analytics.google.com/) → **Администратор** → **Создать ресурс**.
-2. Название: `Pitomo Production`.
-3. Часовой пояс: `(GMT+03:00) Moscow`, валюта: `RUB`.
-4. Платформа **Веб** → URL: `https://pitomo.rpcmesh.com`.
-5. Скопируйте **Measurement ID** вида `G-XXXXXXXXXX`.
-6. Передайте ID разработчику (вставка в `web/index.html` + деплой) **или** попросите агента вставить тег.
-7. После деплоя: откройте сайт → в GA4 **Отчёты → В реальном времени** — должен появиться визит.
-8. Для SPA позже нужно слать `page_view` при переходах React Router (сейчас тега нет — задача на следующий этап).
-9. Когда события появятся в коде — отметьте как **ключевые события**:
-   - успешный вход через Telegram (`sign_up`);
-   - создание первого питомца (`generate_lead`).
-10. **Администратор → Связи продуктов → Search Console** — свяжите с GSC из A1.
-11. Internal traffic: IP команды → Testing → затем Active.  
-12. Не передавайте email / телефон / ФИО в аналитику.
+Подробная инструкция: **`ANALYTICS_SETUP.md`**.
 
-Пример тега (после получения `G-…`), в `<head>`:
+Кратко:
 
-```html
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-XXXXXXXXXX"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-  gtag('config', 'G-XXXXXXXXXX');
-</script>
-```
+1. Ресурс **Pitomo** уже создан → **Measurement ID:** `G-ZZHBM0F1VG`.
+2. ID должен быть в **`ENV_FRONT`** / `.envs/.env.front` → redeploy `pitomo-web`.
+3. Тег **не** вставляется вручную в `index.html` — модуль `web/src/analytics/` + SPA listener.
+4. После деплоя: DevTools → Network → **`collect`** + GA4 **Отчёты → В реальном времени**.
+5. Ключевые события: `sign_up`, `generate_lead` (см. таблицу страниц в `ANALYTICS_SETUP.md`).
+6. **Администратор → Связи продуктов → Search Console** — после A1.
+7. Internal traffic: IP команды → Testing → Active.
 
-Один способ учёта: **либо** этот gtag, **либо** GTM — не оба с дублем page_view.
+### Частые ошибки
+
+| Симптом | Причина |
+|---------|---------|
+| `gtag/js` есть, Realtime = 0 | AdBlock или ID не в prod-сборке |
+| Смотрю GSC — нет визитов | GSC не показывает трафик; открыть GA4 |
+| Серая иконка в Google | favicon ещё не подхвачен (норма для новых сайтов) |
 
 ---
 
@@ -131,12 +124,9 @@ https://pitomo.rpcmesh.com/?utm_source=google&utm_medium=cpc&utm_campaign=pitomo
 ### A4.2. Яндекс Метрика
 
 1. [Яндекс Метрика](https://metrica.yandex.ru/) → создайте счётчик для `https://pitomo.rpcmesh.com`.
-2. Установите код счётчика на сайт (через разработчика / агента) — без дублей с GA4/GTM, если не задумано.
-3. Цели (минимум):
-   - клик «Попробовать» / переход на `/auth`;
-   - успешный вход (если можно отличить);
-   - добавление питомца.
-4. Вебвизор: включите маскирование полей; не передавайте ПДн в URL и параметры визита.
+2. Номер счётчика → `VITE_YANDEX_METRIKA_ID` в `ENV_FRONT` (код уже в `web/src/analytics/`).
+3. Цели — см. **`ANALYTICS_SETUP.md`** A2.
+4. Вебвизор: маскирование полей; не передавайте ПДн в URL.
 5. Свяжите Метрику с Вебмастером (шаг A4.1.8).
 
 ### A4.3. Яндекс Бизнес (если нужна локальная выдача)
@@ -172,7 +162,7 @@ https://pitomo.rpcmesh.com/?utm_source=google&utm_medium=cpc&utm_campaign=pitomo
 
 ### `web/index.html`
 
-Canonical, Open Graph, Twitter Card, JSON-LD `Organization` + `WebSite`.
+Canonical, Open Graph, Twitter Card, JSON-LD `Organization` + `WebSite`, `<link rel="icon" href="/favicon.png">` (64×64).
 
 ### Prerender
 
@@ -194,7 +184,17 @@ Canonical, Open Graph, Twitter Card, JSON-LD `Organization` + `WebSite`.
 
 ### Analytics
 
-**Deferred** — тег не установлен. После получения `G-…` / счётчика Метрики: вставить в `index.html` (или GTM), SPA `page_view`, события CTA/login/pet.
+**✅ Реализовано** — см. **`ANALYTICS_SETUP.md`**.
+
+| Компонент | Путь |
+|-----------|------|
+| GA4 + Metrika module | `web/src/analytics/` |
+| SPA page_view | `web/src/components/AnalyticsRouterListener.tsx` |
+| События | `AuthPage`, `PetNewPage`, `LandingBlocks` |
+| Env | `VITE_GA_MEASUREMENT_ID`, `VITE_YANDEX_METRIKA_ID` |
+| CSP | `nginx-app/default.conf` |
+
+ID `G-ZZHBM0F1VG` — после деплоя проверять Network **`collect`**, не только `gtag/js`.
 
 ## Обслуживание sitemap
 
@@ -215,7 +215,8 @@ Canonical, Open Graph, Twitter Card, JSON-LD `Organization` + `WebSite`.
 - [ ] `/app`, `/auth` — `noindex`
 - [ ] GSC: sitemap отправлен, URL Inspection для `/`
 - [ ] Яндекс Вебмастер: сайт + sitemap (если рынок RU)
-- [ ] GA4 Realtime / Метрика — только после установки тегов
+- [ ] GA4: `collect` в Network + Realtime — **`ANALYTICS_SETUP.md`**
+- [ ] Favicon `/favicon.png` → 200 (иконка в SERP может появиться позже)
 
 ### Через 1–2 недели
 
@@ -232,6 +233,7 @@ Canonical, Open Graph, Twitter Card, JSON-LD `Organization` + `WebSite`.
 ## Deferred (P2)
 
 - [ ] Supporting pages под отдельные интенты
-- [ ] GA4 + Метрика в коде + Consent Mode при необходимости
+- [ ] Consent Mode при EU/UK трафике
 - [ ] IndexNow
 - [ ] A/B тесты оффера
+- [ ] `/favicon.ico` fallback (сейчас `/favicon.png` 64×64)
