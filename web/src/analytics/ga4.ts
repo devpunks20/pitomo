@@ -8,6 +8,24 @@ declare global {
 }
 
 let gaReady = false;
+let scriptLoaded = false;
+let pendingPageView: string | null = null;
+
+function sendPageView(path: string): void {
+  if (!window.gtag || !isGaEnabled()) return;
+  window.gtag("event", "page_view", {
+    page_path: path,
+    page_location: `${window.location.origin}${path}`,
+    page_title: document.title,
+  });
+}
+
+function flushPendingPageView(): void {
+  if (pendingPageView === null) return;
+  const path = pendingPageView;
+  pendingPageView = null;
+  sendPageView(path);
+}
 
 export function initGa4(): void {
   if (typeof window === "undefined" || gaReady || !isGaEnabled()) return;
@@ -24,6 +42,10 @@ export function initGa4(): void {
   const script = document.createElement("script");
   script.async = true;
   script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(gaMeasurementId)}`;
+  script.onload = () => {
+    scriptLoaded = true;
+    flushPendingPageView();
+  };
   document.head.appendChild(script);
 
   gaReady = true;
@@ -31,10 +53,11 @@ export function initGa4(): void {
 
 export function gaPageView(path: string): void {
   if (!gaReady || !window.gtag || !isGaEnabled()) return;
-  const { gaMeasurementId } = getAnalyticsIds();
-  window.gtag("config", gaMeasurementId, {
-    page_path: path,
-  });
+  if (!scriptLoaded) {
+    pendingPageView = path;
+    return;
+  }
+  sendPageView(path);
 }
 
 export function gaEvent(name: string, params?: Record<string, string | number | boolean>): void {
