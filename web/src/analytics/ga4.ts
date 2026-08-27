@@ -33,8 +33,9 @@ export function initGa4(): void {
   const { gaMeasurementId } = getAnalyticsIds();
 
   window.dataLayer = window.dataLayer || [];
-  window.gtag = function gtag(...args: unknown[]) {
-    window.dataLayer?.push(args);
+  // GA4 gtag.js expects `dataLayer.push(arguments)`, not a rest-params array.
+  window.gtag = function gtag() {
+    window.dataLayer?.push(arguments);
   };
   window.gtag("js", new Date());
   window.gtag("config", gaMeasurementId, { send_page_view: false });
