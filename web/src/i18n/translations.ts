@@ -237,6 +237,12 @@ const ru = {
   scan_anim_aria_complete: "Паспорт успешно распознан",
   scan_anim_aria_error: "Ошибка распознавания паспорта",
   auth_session_expired: "Сессия входа истекла. Попробуйте снова",
+  pwa_install_title: "Установить Pitomo",
+  pwa_install_desc: "Добавьте на главный экран — быстрый доступ без браузера.",
+  pwa_install_action: "Установить",
+  pwa_ios_hint: "Нажмите «Поделиться» → «На экран Домой» в Safari.",
+  pwa_update_ready: "Доступна новая версия приложения",
+  pwa_update_action: "Обновить",
 } as const;
 
 const en: Record<TranslationKey, string> = {
@@ -473,6 +479,12 @@ const en: Record<TranslationKey, string> = {
   scan_anim_aria_complete: "Passport scanned successfully",
   scan_anim_aria_error: "Passport scan failed",
   auth_session_expired: "Login session expired. Please try again",
+  pwa_install_title: "Install Pitomo",
+  pwa_install_desc: "Add to your home screen for quick access without the browser.",
+  pwa_install_action: "Install",
+  pwa_ios_hint: "Tap Share → Add to Home Screen in Safari.",
+  pwa_update_ready: "A new version is available",
+  pwa_update_action: "Update",
 };
 
 const kk: Record<TranslationKey, string> = {
@@ -709,6 +721,12 @@ const kk: Record<TranslationKey, string> = {
   scan_anim_aria_complete: "Паспорт сәтті танылды",
   scan_anim_aria_error: "Паспортты тану қатесі",
   auth_session_expired: "Кіру сеансы аяқталды. Қайта көріңіз",
+  pwa_install_title: "Pitomo орнату",
+  pwa_install_desc: "Басты экранға қосыңыз — браузерсіз жылдам қолжетімділік.",
+  pwa_install_action: "Орнату",
+  pwa_ios_hint: "Safari-де «Бөлісу» → «Басты экранға» басыңыз.",
+  pwa_update_ready: "Қосымшаның жаңа нұсқасы бар",
+  pwa_update_action: "Жаңарту",
 };
 
 const zh: Record<TranslationKey, string> = {
@@ -945,6 +963,12 @@ const zh: Record<TranslationKey, string> = {
   scan_anim_aria_complete: "护照识别成功",
   scan_anim_aria_error: "护照识别失败",
   auth_session_expired: "登录会话已过期，请重试",
+  pwa_install_title: "安装 Pitomo",
+  pwa_install_desc: "添加到主屏幕，无需浏览器即可快速打开。",
+  pwa_install_action: "安装",
+  pwa_ios_hint: "在 Safari 中点「分享」→「添加到主屏幕」。",
+  pwa_update_ready: "有新版本可用",
+  pwa_update_action: "更新",
 };
 
 export const translations: Record<Locale, Record<TranslationKey, string>> = { ru, en, kk, zh };

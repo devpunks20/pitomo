@@ -32,7 +32,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   }, []);
 
   if (!isAuthenticated()) {
-    return <Navigate to="/" replace state={{ from: location.pathname }} />;
+    return <Navigate to="/auth" replace state={{ from: location.pathname }} />;
   }
 
   if (checking) {

@@ -5,6 +5,7 @@ import { useLocale } from "../../context/LocaleContext";
 import { useKeyboardInset } from "../../hooks/useKeyboardInset";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { PHONE_MEDIA } from "../../ui/breakpoints";
+import { InstallPrompt } from "../../pwa/InstallPrompt";
 import { PitomoLogo } from "../Logo";
 
 type AppShellProps = {
@@ -102,6 +103,8 @@ export function AppShell({ children }: AppShellProps) {
       <div className="app-main">
         <main className="app-content">{children}</main>
       </div>
+
+      <InstallPrompt />
 
       {isPhone ? (
         <nav className="app-tabbar" aria-label={tr("cabinet")}>
