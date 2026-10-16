@@ -1,6 +1,12 @@
 # Production deploy — image-only (Docker Hub). No app source on server.
 # Env vars are baked into images at build time; only Postgres keeps a host env file.
 #
+# Networking:
+#   - `pitomo`  — internal bridge for service DNS (api/web/admin/worker/…)
+#   - `shared-web` — only nginx, so nginx-proxy can discover VIRTUAL_HOST
+#   Putting the whole stack on shared-web alone is unreliable: Docker embedded
+#   DNS on that crowded network returns SERVFAIL → nginx 502 on /api/*.
+#
 #   docker compose -f docker-compose.db.yml up -d
 #   DOCKERHUB_USERNAME=you IMAGE_TAG=latest \
 #     docker compose -f docker-compose.deploy.yml pull
@@ -22,6 +28,8 @@ services:
     volumes:
       - ./.docker-volumes/uploads:/data/uploads
       - ./.docker-volumes/passport_scans:/data/passport_scans
+    networks:
+      - pitomo
     restart: always
     security_opt:
       - no-new-privileges:true
@@ -42,6 +50,8 @@ services:
     container_name: pitomo_ollama
     volumes:
       - ./.docker-volumes/ollama:/root/.ollama
+    networks:
+      - pitomo
     mem_limit: 10g
     cpus: 6
     restart: always
@@ -59,6 +69,8 @@ services:
       HOME: /data
     volumes:
       - ./.docker-volumes/paddleocr:/data
+    networks:
+      - pitomo
     mem_limit: 3g
     cpus: 3
     restart: always
@@ -75,6 +87,8 @@ services:
     user: "${APP_UID:-1000}:${APP_GID:-1000}"
     volumes:
       - ./.docker-volumes/passport_scans:/data/passport_scans:ro
+    networks:
+      - pitomo
     depends_on:
       pitomo-api:
         condition: service_healthy
@@ -100,6 +114,8 @@ services:
   pitomo-web:
     image: ${DOCKERHUB_USERNAME}/pitomo-web:${IMAGE_TAG:-latest}
     container_name: pitomo_web
+    networks:
+      - pitomo
     restart: always
     security_opt:
       - no-new-privileges:true
@@ -123,6 +139,8 @@ services:
   pitomo-admin:
     image: ${DOCKERHUB_USERNAME}/pitomo-admin:${IMAGE_TAG:-latest}
     container_name: pitomo_admin
+    networks:
+      - pitomo
     restart: always
     security_opt:
       - no-new-privileges:true
@@ -149,6 +167,9 @@ services:
     expose:
       - "80"
       - "8080"
+    networks:
+      - pitomo
+      - shared-web
     depends_on:
       - pitomo-api
       - pitomo-web
@@ -173,6 +194,9 @@ services:
         hard: 4096
 
 networks:
-  default:
+  pitomo:
+    name: pitomo
+    driver: bridge
+  shared-web:
     external: true
     name: shared-web

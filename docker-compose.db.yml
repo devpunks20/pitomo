@@ -1,7 +1,6 @@
 # Standalone Postgres for Pitomo.
-# Joins external network `shared-web`. App stack reaches DB via hostname `pitomo_db`.
-#
-# Host publish 5436→5432 (5434=checkvibe_db, 5435=screener_bot_db on RP01).
+# Joins internal network `pitomo` (same as the app stack). Hostname: pitomo_db.
+# Host publish 5436→5432 remains for admin/psql from the host.
 #
 #   docker compose -f docker-compose.db.yml up -d
 
@@ -19,6 +18,8 @@ services:
       - "5436:5432"
     volumes:
       - ./.docker-volumes/postgres_data:/var/lib/postgresql/data
+    networks:
+      - pitomo
     restart: always
     shm_size: 512mb
     healthcheck:
@@ -34,6 +35,6 @@ services:
       - max_connections=100
 
 networks:
-  default:
-    external: true
-    name: shared-web
+  pitomo:
+    name: pitomo
+    driver: bridge

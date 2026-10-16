@@ -545,8 +545,17 @@ jobs:
              export DOCKERHUB_USERNAME='${DOCKERHUB_USERNAME}' IMAGE_TAG='${DEPLOY_TAG}'
              COMPOSE=(docker compose -f docker-compose.deploy.yml)
 
+             # Dedicated bridge for service DNS — shared-web alone is overcrowded
+             # and Docker embedded DNS frequently SERVFAILs (nginx → 502 on /api).
+             docker network inspect pitomo >/dev/null 2>&1 || \
+               docker network create --driver bridge pitomo
+
              if docker inspect -f '{{.State.Running}}' pitomo_db 2>/dev/null | grep -qx true; then
                echo 'pitomo_db already running — skip db compose'
+               # Ensure long-lived db is on the internal network after topology change
+               if ! docker inspect -f '{{json .NetworkSettings.Networks}}' pitomo_db | grep -q '\"pitomo\"'; then
+                 docker network connect --alias pitomo_db --alias db pitomo pitomo_db || true
+               fi
              else
                echo 'pitomo_db not running — starting once'
                docker compose -f docker-compose.db.yml up -d
@@ -627,7 +636,7 @@ jobs:
                replace pitomo-admin pitomo_admin
              fi
              if has pitomo-nginx; then
-               # nginx resolves pitomo_web / pitomo_admin at start — ensure they are up first
+               # nginx resolves pitomo_web / pitomo_admin / pitomo_api via DNS — ensure they are up first
                if ! docker inspect -f '{{.State.Running}}' pitomo_web 2>/dev/null | grep -qx true; then
                  echo 'pitomo_web not running — starting before nginx'
                  \"\${COMPOSE[@]}\" up -d pitomo-web
@@ -648,7 +657,37 @@ jobs:
                    sleep 2
                  done
                fi
+               if ! docker inspect -f '{{.State.Running}}' pitomo_api 2>/dev/null | grep -qx true; then
+                 echo 'pitomo_api not running — starting before nginx'
+                 \"\${COMPOSE[@]}\" up -d pitomo-api
+                 for i in \$(seq 1 40); do
+                   st=\$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' pitomo_api 2>/dev/null || echo missing)
+                   echo \"api: \$st (\$i)\"
+                   [ \"\$st\" = healthy ] || [ \"\$st\" = running ] && break
+                   sleep 2
+                 done
+               fi
                replace pitomo-nginx pitomo_nginx
+             fi
+
+             # Fail deploy early if nginx cannot resolve API (prevents silent public 502s)
+             if docker inspect -f '{{.State.Running}}' pitomo_nginx 2>/dev/null | grep -qx true; then
+               dns_ok=false
+               for i in \$(seq 1 15); do
+                 if docker exec pitomo_nginx getent hosts pitomo_api >/dev/null 2>&1; then
+                   dns_ok=true
+                   break
+                 fi
+                 echo \"waiting for pitomo_api DNS from nginx (\$i)\"
+                 sleep 2
+               done
+               if [ \"\$dns_ok\" != true ]; then
+                 echo 'nginx cannot resolve pitomo_api — recent nginx logs:'
+                 docker logs pitomo_nginx --tail 40 2>&1 || true
+                 exit 1
+               fi
+               docker exec pitomo_nginx curl -sf http://127.0.0.1/api/health >/dev/null
+               echo 'nginx→api DNS+health ok'
              fi
 
              docker image prune -f"
